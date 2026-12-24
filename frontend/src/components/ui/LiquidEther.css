@@ -1,0 +1,22 @@
+/*
+Tác giả: Phạm Đức Khoa
+Id: 24149170
+Lần truy cập cuối: 17/12/2026
+Nội dung: Tích hợp Liquid Ether cho nền ứng dụng
+Nguồn: LiquidEther của React Bits, mã do người dùng cung cấp.
+*/
+
+.liquid-ether {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.liquid-ether__canvas {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
