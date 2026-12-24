@@ -1,0 +1,72 @@
+[
+  {
+    "id": "it-server-2021",
+    "name": "Mua sắm máy chủ phục vụ Đề án",
+    "sector": "Máy chủ",
+    "edition": "2021",
+    "notice": null,
+    "pages": 99,
+    "page": 29,
+    "overviewPage": 2,
+    "file": "it-server-2021.pdf",
+    "url": "https://vista.gov.vn/vn-uploads/dau-thau/2021_11/hsmt-khcn.v3_9_11_2021-final.pdf",
+    "publisher": "Cổng thông tin VISTA",
+    "warning": "Giá trị bằng số và bằng chữ tại trang 29 không khớp. Cần đối chiếu bản phát hành trước khi sử dụng."
+  },
+  {
+    "id": "it-server-2022",
+    "name": "Thuê máy chủ Backup dữ liệu của hệ thống mạng Thông tin khoa học và công nghệ",
+    "sector": "Máy chủ",
+    "edition": "28/09/2022",
+    "notice": null,
+    "pages": 129,
+    "page": 32,
+    "overviewPage": 2,
+    "file": "it-server-2022.pdf",
+    "url": "https://vista.gov.vn/vn-uploads/dau-thau/2022_09/e-hsmt-thue-may-chu-28092022.pdf",
+    "publisher": "Cổng thông tin VISTA",
+    "warning": null
+  },
+  {
+    "id": "it-software-2022",
+    "name": "Gia hạn bản quyền phần mềm và phần mềm quản trị các trang thiết bị an toàn, an ninh thông tin của hệ thống mạng Thông tin khoa học và công nghệ",
+    "sector": "Phần mềm",
+    "edition": "28/09/2022",
+    "notice": null,
+    "pages": 133,
+    "page": 32,
+    "overviewPage": 2,
+    "file": "it-software-2022.pdf",
+    "url": "https://vista.gov.vn/vn-uploads/dau-thau/2022_09/e-hsmt-ban-quyen-phan-mem-28092022.pdf",
+    "publisher": "Cổng thông tin VISTA",
+    "warning": null
+  },
+  {
+    "id": "it-internet-2024",
+    "name": "Thuê đường truyền kết nối Internet",
+    "sector": "Kết nối mạng",
+    "edition": "07/2024",
+    "notice": null,
+    "pages": 130,
+    "page": 35,
+    "overviewPage": 1,
+    "file": "it-internet-2024.pdf",
+    "url": "https://vista.gov.vn/vn-uploads/dau-thau/2024_07/hsmt-internet-17072024.pdf",
+    "publisher": "Cổng thông tin VISTA",
+    "warning": null
+  },
+  {
+    "id": "it-software-2025",
+    "name": "Gia hạn bản quyền phần mềm và phần mềm quản trị các trang thiết bị an toàn, an ninh thông tin của hệ thống mạng Thông tin khoa học và công nghệ",
+    "sector": "Phần mềm",
+    "edition": "07/2025",
+    "notice": null,
+    "pages": 171,
+    "page": 40,
+    "overviewPage": 2,
+    "file": "it-software-2025.pdf",
+    "url": "https://vista.gov.vn/vn-uploads/dau-thau/2025_07/e-hsmt-ban-quyen-pm.pdf",
+    "publisher": "Cổng thông tin VISTA",
+    "warning": null
+  }
+]

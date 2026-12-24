@@ -1,0 +1,72 @@
+{
+  "it-server-2021": {
+    "security_amount": {
+      "value": 22500000,
+      "page": 29,
+      "unit": "VND",
+      "note": "Giá trị bằng số; mâu thuẫn với phần bằng chữ"
+    },
+    "security_days": {
+      "value": 60,
+      "page": 29,
+      "unit": "ngày",
+      "note": "Giá trị ghi trong PDF"
+    }
+  },
+  "it-server-2022": {
+    "security_amount": {
+      "value": null,
+      "page": 32,
+      "unit": "VND",
+      "note": "PDF dẫn chiếu E-TBMT"
+    },
+    "security_days": {
+      "value": 60,
+      "page": 32,
+      "unit": "ngày",
+      "note": "Giá trị ghi trong PDF"
+    }
+  },
+  "it-software-2022": {
+    "security_amount": {
+      "value": null,
+      "page": 32,
+      "unit": "VND",
+      "note": "PDF dẫn chiếu E-TBMT"
+    },
+    "security_days": {
+      "value": 60,
+      "page": 32,
+      "unit": "ngày",
+      "note": "Giá trị ghi trong PDF"
+    }
+  },
+  "it-internet-2024": {
+    "security_amount": {
+      "value": null,
+      "page": 35,
+      "unit": "VND",
+      "note": "PDF dẫn chiếu E-TBMT"
+    },
+    "security_days": {
+      "value": null,
+      "page": 36,
+      "unit": "ngày",
+      "note": "PDF dẫn chiếu E-TBMT"
+    }
+  },
+  "it-software-2025": {
+    "security_amount": {
+      "value": null,
+      "page": 40,
+      "unit": "VND",
+      "note": "PDF dẫn chiếu E-TBMT"
+    },
+    "security_days": {
+      "value": null,
+      "page": 40,
+      "unit": "ngày",
+      "note": "PDF dẫn chiếu E-TBMT"
+    }
+  }
+}

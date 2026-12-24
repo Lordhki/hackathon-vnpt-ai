@@ -1,0 +1,9 @@
+{
+  "development": {
+    "security_amount": {"value": 45000000, "unit": "VND", "page": 36, "text": "Giá trị bảo đảm dự thầu: 45.000.000 VNĐ"},
+    "security_days": {"value": 120, "unit": "ngày", "page": 36, "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 120 ngày"}
+  },
+  "evaluation": {
+    "security_days": {"value": 60, "unit": "ngày", "page": 32, "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 60 ngày"}
+  }
+}

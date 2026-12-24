@@ -1,0 +1,22 @@
+# Môi trường Python và bộ nhớ đệm
+/backend/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Cấu hình cục bộ
+.env
+.env.*
+!.env.example
+
+# Cơ sở dữ liệu và tài liệu nguồn cục bộ
+*.sqlite3
+*.sqlite3-*
+/data/*.pdf
+/data/sourcing/
+/data/collections/
+/data/screenshots/
+
+# Tài liệu làm việc riêng
+/docs/personal/
+/plan.md

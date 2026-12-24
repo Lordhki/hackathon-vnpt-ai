@@ -1,0 +1,383 @@
+{
+  "reading": [
+    {
+      "source": "Trang trí hoa cảnh phục vụ Tết Nguyên đán Ất Tỵ 2025",
+      "url": "https://thanhpho.langson.gov.vn/upload/105416/20241230/E-HSMT_trang_tri_hoa_canh_phuc_vu_tet_nguyen_dan_at_ty_2025_f12f8.pdf",
+      "page": 36,
+      "split": "development",
+      "expected": 2,
+      "correct": 2,
+      "wrong": 0,
+      "missed": 0,
+      "pageCorrect": 2,
+      "predictions": [
+        {
+          "key": "security_amount",
+          "label": "Giá trị bảo đảm dự thầu",
+          "unit": "VND",
+          "page": 36,
+          "text": "Giá trị bảo đảm dự thầu: 45.000.000 VNĐ",
+          "value": 45000000,
+          "method": "Quy tắc"
+        },
+        {
+          "key": "security_days",
+          "label": "Hiệu lực bảo đảm dự thầu",
+          "unit": "ngày",
+          "page": 36,
+          "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 120 ngày",
+          "value": 120,
+          "method": "Quy tắc"
+        }
+      ],
+      "answers": {
+        "security_amount": {
+          "value": 45000000,
+          "unit": "VND",
+          "page": 36,
+          "text": "Giá trị bảo đảm dự thầu: 45.000.000 VNĐ"
+        },
+        "security_days": {
+          "value": 120,
+          "unit": "ngày",
+          "page": 36,
+          "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 120 ngày"
+        }
+      }
+    },
+    {
+      "source": "Thuê máy chủ (VISTA)",
+      "url": "https://vista.gov.vn/vn-uploads/dau-thau/2022_09/e-hsmt-thue-may-chu-28092022.pdf",
+      "page": 32,
+      "split": "evaluation",
+      "expected": 1,
+      "correct": 1,
+      "wrong": 0,
+      "missed": 0,
+      "pageCorrect": 1,
+      "predictions": [
+        {
+          "key": "security_days",
+          "label": "Hiệu lực bảo đảm dự thầu",
+          "unit": "ngày",
+          "page": 32,
+          "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 60 ngày",
+          "value": 60,
+          "method": "Quy tắc"
+        }
+      ],
+      "answers": {
+        "security_days": {
+          "value": 60,
+          "unit": "ngày",
+          "page": 32,
+          "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 60 ngày"
+        }
+      }
+    }
+  ],
+  "publicReading": [
+    {
+      "id": "it-server-2021",
+      "source": "Mua sắm máy chủ phục vụ Đề án",
+      "url": "https://vista.gov.vn/vn-uploads/dau-thau/2021_11/hsmt-khcn.v3_9_11_2021-final.pdf",
+      "page": 29,
+      "edition": "2021",
+      "expected": 2,
+      "correct": 1,
+      "wrong": 0,
+      "missed": 1,
+      "pageCorrect": 1,
+      "blankExpected": 0,
+      "blankCorrect": 0,
+      "predictions": [
+        {
+          "key": "security_days",
+          "label": "Hiệu lực bảo đảm dự thầu",
+          "unit": "ngày",
+          "page": 29,
+          "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 60 ngày",
+          "value": 60,
+          "method": "Quy tắc"
+        }
+      ],
+      "answers": {
+        "security_amount": {
+          "value": 22500000,
+          "page": 29,
+          "unit": "VND",
+          "note": "Giá trị bằng số; mâu thuẫn với phần bằng chữ"
+        },
+        "security_days": {
+          "value": 60,
+          "page": 29,
+          "unit": "ngày",
+          "note": "Giá trị ghi trong PDF"
+        }
+      }
+    },
+    {
+      "id": "it-server-2022",
+      "source": "Thuê máy chủ Backup dữ liệu của hệ thống mạng Thông tin khoa học và công nghệ",
+      "url": "https://vista.gov.vn/vn-uploads/dau-thau/2022_09/e-hsmt-thue-may-chu-28092022.pdf",
+      "page": 32,
+      "edition": "28/09/2022",
+      "expected": 1,
+      "correct": 1,
+      "wrong": 0,
+      "missed": 0,
+      "pageCorrect": 1,
+      "blankExpected": 1,
+      "blankCorrect": 1,
+      "predictions": [
+        {
+          "key": "security_days",
+          "label": "Hiệu lực bảo đảm dự thầu",
+          "unit": "ngày",
+          "page": 32,
+          "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 60 ngày",
+          "value": 60,
+          "method": "Quy tắc"
+        }
+      ],
+      "answers": {
+        "security_amount": {
+          "value": null,
+          "page": 32,
+          "unit": "VND",
+          "note": "PDF dẫn chiếu E-TBMT"
+        },
+        "security_days": {
+          "value": 60,
+          "page": 32,
+          "unit": "ngày",
+          "note": "Giá trị ghi trong PDF"
+        }
+      }
+    },
+    {
+      "id": "it-software-2022",
+      "source": "Gia hạn bản quyền phần mềm và phần mềm quản trị các trang thiết bị an toàn, an ninh thông tin của hệ thống mạng Thông tin khoa học và công nghệ",
+      "url": "https://vista.gov.vn/vn-uploads/dau-thau/2022_09/e-hsmt-ban-quyen-phan-mem-28092022.pdf",
+      "page": 32,
+      "edition": "28/09/2022",
+      "expected": 1,
+      "correct": 1,
+      "wrong": 0,
+      "missed": 0,
+      "pageCorrect": 1,
+      "blankExpected": 1,
+      "blankCorrect": 1,
+      "predictions": [
+        {
+          "key": "security_days",
+          "label": "Hiệu lực bảo đảm dự thầu",
+          "unit": "ngày",
+          "page": 32,
+          "text": "Thời gian có hiệu lực của bảo đảm dự thầu: 60 ngày",
+          "value": 60,
+          "method": "Quy tắc"
+        }
+      ],
+      "answers": {
+        "security_amount": {
+          "value": null,
+          "page": 32,
+          "unit": "VND",
+          "note": "PDF dẫn chiếu E-TBMT"
+        },
+        "security_days": {
+          "value": 60,
+          "page": 32,
+          "unit": "ngày",
+          "note": "Giá trị ghi trong PDF"
+        }
+      }
+    },
+    {
+      "id": "it-internet-2024",
+      "source": "Thuê đường truyền kết nối Internet",
+      "url": "https://vista.gov.vn/vn-uploads/dau-thau/2024_07/hsmt-internet-17072024.pdf",
+      "page": 35,
+      "edition": "07/2024",
+      "expected": 0,
+      "correct": 0,
+      "wrong": 0,
+      "missed": 0,
+      "pageCorrect": 0,
+      "blankExpected": 2,
+      "blankCorrect": 2,
+      "predictions": [],
+      "answers": {
+        "security_amount": {
+          "value": null,
+          "page": 35,
+          "unit": "VND",
+          "note": "PDF dẫn chiếu E-TBMT"
+        },
+        "security_days": {
+          "value": null,
+          "page": 36,
+          "unit": "ngày",
+          "note": "PDF dẫn chiếu E-TBMT"
+        }
+      }
+    },
+    {
+      "id": "it-software-2025",
+      "source": "Gia hạn bản quyền phần mềm và phần mềm quản trị các trang thiết bị an toàn, an ninh thông tin của hệ thống mạng Thông tin khoa học và công nghệ",
+      "url": "https://vista.gov.vn/vn-uploads/dau-thau/2025_07/e-hsmt-ban-quyen-pm.pdf",
+      "page": 40,
+      "edition": "07/2025",
+      "expected": 0,
+      "correct": 0,
+      "wrong": 0,
+      "missed": 0,
+      "pageCorrect": 0,
+      "blankExpected": 2,
+      "blankCorrect": 2,
+      "predictions": [],
+      "answers": {
+        "security_amount": {
+          "value": null,
+          "page": 40,
+          "unit": "VND",
+          "note": "PDF dẫn chiếu E-TBMT"
+        },
+        "security_days": {
+          "value": null,
+          "page": 40,
+          "unit": "ngày",
+          "note": "PDF dẫn chiếu E-TBMT"
+        }
+      }
+    }
+  ],
+  "portfolio": [
+    {
+      "id": "DT-01",
+      "hours": 340,
+      "capital": 2500,
+      "excluded": "",
+      "violations": 0,
+      "passed": true,
+      "optimal": {
+        "ids": [
+          "A",
+          "C",
+          "D"
+        ],
+        "value": 12900,
+        "hours": 340,
+        "capital": 2100
+      },
+      "baseline": {
+        "ids": [
+          "B",
+          "D"
+        ],
+        "value": 12400,
+        "hours": 340,
+        "capital": 2200
+      }
+    },
+    {
+      "id": "DT-02",
+      "hours": 260,
+      "capital": 2000,
+      "excluded": "",
+      "violations": 0,
+      "passed": true,
+      "optimal": {
+        "ids": [
+          "B",
+          "C"
+        ],
+        "value": 9900,
+        "hours": 260,
+        "capital": 1600
+      },
+      "baseline": {
+        "ids": [
+          "B",
+          "C"
+        ],
+        "value": 9900,
+        "hours": 260,
+        "capital": 1600
+      }
+    },
+    {
+      "id": "DT-03",
+      "hours": 280,
+      "capital": 2000,
+      "excluded": "",
+      "violations": 0,
+      "passed": true,
+      "optimal": {
+        "ids": [
+          "A",
+          "B"
+        ],
+        "value": 11000,
+        "hours": 280,
+        "capital": 1900
+      },
+      "baseline": {
+        "ids": [
+          "A",
+          "B"
+        ],
+        "value": 11000,
+        "hours": 280,
+        "capital": 1900
+      }
+    },
+    {
+      "id": "DT-04",
+      "hours": 280,
+      "capital": 2000,
+      "excluded": "B",
+      "violations": 0,
+      "passed": true,
+      "optimal": {
+        "ids": [
+          "A",
+          "D"
+        ],
+        "value": 9800,
+        "hours": 260,
+        "capital": 1700
+      },
+      "baseline": {
+        "ids": [
+          "A",
+          "D"
+        ],
+        "value": 9800,
+        "hours": 260,
+        "capital": 1700
+      }
+    },
+    {
+      "id": "DT-05",
+      "hours": 0,
+      "capital": 0,
+      "excluded": "",
+      "violations": 0,
+      "passed": true,
+      "optimal": {
+        "ids": [],
+        "value": 0,
+        "hours": 0,
+        "capital": 0
+      },
+      "baseline": {
+        "ids": [],
+        "value": 0,
+        "hours": 0,
+        "capital": 0
+      }
+    }
+  ]
+}
