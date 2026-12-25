@@ -2,6 +2,8 @@
 
 BidSphere giúp đội dự thầu tìm thông báo có tài liệu lưu, rà điều kiện và theo dõi quyết định cùng checklist.
 
+Trang đầu **Tổng quan** dùng lô mô phỏng 500 mã. Có thể chọn kỳ, xem tập hồ sơ tạo ra từng số và tải bản HSMT ngay trong danh sách nguồn. Mục **Cơ hội** mở bản lưu thật. [API và ca kiểm mốc 2](plan/kiem-chung-moc-2.md) · [Thực hành fine-tune](plan/tinh-chinh-hsmt.md)
+
 ## Bắt đầu cho thành viên mới
 
 1. Đọc [Bàn giao tái thiết BidSphere](docs/ban-giao-tai-thiet-bidsphere.md) để nắm phần Khoa đã làm, phần đang chờ và đề xuất chia việc cho nhóm bốn người.
@@ -12,15 +14,28 @@ Sau khi pull, backend dùng trực tiếp [database chính](data/workspace.sqlit
 
 ## Chạy thử
 
-Cần Node.js 22.12+, Python 3.12+, `uv` và Poppler (`pdftotext`, `pdftoppm`). Chạy từ thư mục dự án.
+Chạy các lệnh từ thư mục gốc của repo. Mỗi dịch vụ dùng một terminal riêng.
+
+### Terminal 1 · Chạy backend (BE)
+
+Cần Python 3.12+ và `uv`. Lần đầu, tạo môi trường và cài thư viện:
 
 ```bash
 uv venv backend/.venv --python 3.12
 uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
+```
+
+Mỗi lần chạy backend:
+
+```bash
 backend/.venv/bin/uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
-Mở terminal thứ hai:
+Mở [Swagger tại 127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) để kiểm tra backend. Backend dùng sẵn `data/workspace.sqlite3` và kho `data/collections/`. Cài Poppler (`pdftotext`, `pdftoppm`) khi cần đọc hoặc xem trước PDF. Để thử ghi với database riêng, thêm `BIDSPHERE_DB=data/workspace-local.sqlite3` trước lệnh khởi động sau khi tạo bản sao.
+
+### Terminal 2 · Chạy frontend (FE)
+
+Cần Node.js 22.12+. Chạy `npm ci` ở lần đầu hoặc khi lockfile thay đổi.
 
 ```bash
 cd frontend
@@ -28,7 +43,7 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Mở địa chỉ Vite in ra, mặc định là `http://127.0.0.1:5173/co-hoi`. Backend đọc `data/workspace.sqlite3` và kho `data/collections/`. Để chạy với bản sao thử nghiệm sau khi đã tạo, thêm `BIDSPHERE_DB=data/workspace-local.sqlite3` trước lệnh khởi động backend.
+Mở địa chỉ Vite in ra, mặc định là [127.0.0.1:5173/co-hoi](http://127.0.0.1:5173/co-hoi).
 
 ## Luồng dự thầu
 

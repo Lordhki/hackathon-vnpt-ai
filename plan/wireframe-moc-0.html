@@ -1,0 +1,36 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>BidSphere · Duyệt luồng lần 2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,sans-serif;color:#242424;background:#f4f4f2}header,main{max-width:1100px;margin:auto;padding:16px 24px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #bbb;gap:12px;flex-wrap:wrap}main{display:grid;grid-template-columns:175px 1fr;gap:24px}nav a{display:block;padding:7px 0}a,button{color:#222}button,select,.act{font:inherit;padding:7px 12px;border:1px solid #777;border-radius:4px;background:white;cursor:pointer}.act{display:inline-block;margin:4px 4px 4px 0}article{min-width:0}h1{font-size:1.7rem;margin:8px 0}h2{font-size:1rem}section{border:1px solid #aaa;background:white;padding:16px;margin:10px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.queue{height:160px;overflow:auto;background:#e8e8e6}nav a[aria-current]{font-weight:750}label{font-size:.9rem}p{margin:6px 0 12px} @media(max-width:720px){main,.grid{grid-template-columns:1fr}nav{display:flex;flex-wrap:wrap;gap:0 12px}main{gap:8px}header,main{padding:12px}}
+</style><header><strong>BidSphere · Wireframe lần 2</strong><label>Ca kiểm <select id="scenario"><option value="normal">Có dữ liệu</option><option value="empty">Danh sách trống</option><option value="missing">Thiếu căn cứ</option><option value="long">Danh sách dài</option></select></label></header><main><nav aria-label="Màn hình trong ba luồng"></nav><article aria-live="polite"></article></main>
+<script>
+const pages={overview:'Tổng quan',catalog:'Cơ hội',queue:'Quản lý dự thầu',portfolio:'Danh mục dự kiến',matches:'Gợi ý phù hợp',health:'Y tế',goods:'Hàng hóa',prices:'Giá tham chiếu',tools:'Công cụ',profile:'Cài đặt',detail:'Chi tiết hồ sơ'};
+const code='DEMO2-0001/01', item='YT-01 · Paracetamol 500 mg';
+let saved=false;
+const nav=document.querySelector('nav'), article=document.querySelector('article'), selector=document.querySelector('select');
+function link(id,label){return '<a class="act" href="#'+id+'">'+label+'</a>'}
+function box(title,content,cls=''){return '<section class="'+cls+'"><h2>'+title+'</h2>'+content+'</section>'}
+function render(){
+ const page=Object.hasOwn(pages,location.hash.slice(1))?location.hash.slice(1):'overview';
+ const empty=selector.value==='empty', missing=selector.value==='missing', long=selector.value==='long';
+ nav.innerHTML=Object.entries(pages).filter(([k])=>k!=='detail').map(([k,v])=>'<a '+(page===k?'aria-current="page" ':'')+'href="#'+k+'">'+v+'</a>').join('');
+ const queue=saved?link('detail',code):'Chưa thêm gói. '+link('catalog','Chọn tại Cơ hội');
+ const recommendation=empty?'Chưa có gợi ý. '+link('profile','Xem hồ sơ đội'):link('matches',code+' · Xem lý do');
+ const history=missing?'Thiếu căn cứ so giá': '765 đ/viên, gồm 5% VAT · Đối chứng DEMO2-0007/01, lô 1';
+ const screens={
+ overview:box('HSMT mới trong kỳ',empty?'0 gói':link('catalog','Xem cơ hội đang mở'))+box('Phù hợp với hồ sơ đội',recommendation),
+ catalog:box('HSMT đang mở',empty?'Không có kết quả trong kỳ. Đổi ca kiểm để thử tập có gói.':link('detail',code+' · Mua sắm y tế')),
+ detail:box(code,item+' · Đóng thầu 27/12/2026. Xem điều kiện NL01 và NL02.')+box('Rà gói','<button id="add">Thêm vào Quản lý dự thầu</button> '+link('queue','Mở hàng đợi')),
+ queue:'<div class="grid">'+box('Giá trị theo hạn đóng',saved?'1 gói đang theo':'0 gói đang theo')+box('Gợi ý theo mức phù hợp',empty?'0 gợi ý':'Y tế · Cùng ngành')+box('Đội đang rà',queue,'queue')+box('Gợi ý cho đội',recommendation+(long?Array.from({length:24},(_,i)=>'<p>Gợi ý minh họa '+(i+2)+'</p>').join(''):''),'queue')+'</div>',
+ profile:box('Đội Y tế mẫu','Y tế · Hà Nội · 280 giờ và 2 tỷ đồng vốn')+link('matches','Xem gợi ý của đội'),
+ matches:box('Vì sao phù hợp',empty?'Chưa có gói khớp':code+' · Cùng ngành Y tế và địa bàn Hà Nội. '+(missing?'Chứng từ cần xác minh.':'Doanh thu 6 tỷ đồng (DT01), ngưỡng 500 triệu đồng (NL01).'))+link('detail','Kiểm điều kiện của gói')+link('portfolio','So danh mục'),
+ portfolio:box('Căn cứ chọn gói',empty?'Tập ứng viên rỗng':code+(missing?' · Chờ bổ sung chứng từ':' · Đủ căn cứ mô phỏng'))+box('Giới hạn của đội','280 giờ · 2 tỷ đồng. '+(missing||empty?'Chưa phân bổ cho gói.':'Gói dùng 17 giờ và 728.282.846 đồng.')),
+ goods:box('Danh mục đa ngành',link('health','Mở danh mục Y tế')),
+ health:box('Mặt hàng của gói '+code,item)+link('prices','Tra lịch sử giá YT-01'),
+ prices:box(item,history)+link('tools','Lập dự toán gói '+code),
+ tools:box('Dự toán '+code,item+' · '+history)+(missing||empty?'Dòng chờ bổ sung căn cứ.':'<button id="export">Xuất dòng đã duyệt (CSV)</button>')};
+ article.innerHTML='<h1>'+pages[page]+'</h1>'+screens[page];
+ const add=document.querySelector('#add');if(add)add.onclick=()=>{saved=true;location.hash='queue'};
+ const exp=document.querySelector('#export');if(exp)exp.onclick=()=>{const a=document.createElement('a');a.href='data:text/csv;charset=utf-8,'+encodeURIComponent('\uFEFFMã gói,Mã dòng,ĐVT,Căn cứ\n'+code+',YT-01,viên,DEMO2-0007/01\n');a.download='duyet-luong-DEMO2-0001.csv';a.click()};
+}
+selector.onchange=()=>{saved=false;render()};window.onhashchange=render;render();
+</script></html>
