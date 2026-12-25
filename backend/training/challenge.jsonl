@@ -1,0 +1,10 @@
+{"code":"KH-01","version":"01","anchor":"A","text":"Doanh số của đơn vị trong năm qua phải đạt ít nhất 2,5 tỷ đồng.","gold":{"field":"revenue","amount":2500000000,"unit":"VND"}}
+{"code":"KH-01","version":"01","anchor":"B","text":"Hợp đồng có tính chất tương đương đạt từ 950 triệu đồng.","gold":{"field":"similar_contract","amount":950000000,"unit":"VND"}}
+{"code":"KH-02","version":"01","anchor":"A","text":"Thư bảo đảm dự thầu phải còn giá trị tối thiểu 120 ngày.","gold":{"field":"guarantee_days","amount":120,"unit":"ngày"}}
+{"code":"KH-02","version":"01","anchor":"B","text":"Đơn giá thuốc được mời chào là 765 đồng mỗi viên.","gold":null}
+{"code":"KH-03","version":"01","anchor":"A","text":"Về năng lực kinh nghiệm, giá trị hợp đồng tương tự tối thiểu là 320.000.000 đồng.","gold":{"field":"similar_contract","amount":320000000,"unit":"VND"}}
+{"code":"KH-03","version":"01","anchor":"B","text":"Nhà thầu cung cấp tài liệu xác nhận doanh thu tối thiểu 1.100.000.000 VND.","gold":{"field":"revenue","amount":1100000000,"unit":"VND"}}
+{"code":"KH-04","version":"01","anchor":"A","text":"Địa điểm bàn giao hồ sơ do hai bên xác nhận.","gold":null}
+{"code":"KH-04","version":"01","anchor":"B","text":"Hiệu lực bảo lãnh dự thầu là 60 ngày kể từ thời điểm đóng thầu.","gold":{"field":"guarantee_days","amount":60,"unit":"ngày"}}
+{"code":"KH-05","version":"01","anchor":"A","text":"Năng lực tài chính được xem xét theo phụ lục, hiện chưa có số liệu doanh thu.","gold":null}
+{"code":"KH-05","version":"01","anchor":"B","text":"Bên mua thanh toán phần còn lại sau 45 ngày.","gold":null}

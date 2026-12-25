@@ -1,0 +1,175 @@
+{
+  "base": "distilbert/distilbert-base-multilingual-cased",
+  "revision": "45c032ab32cc946ad88a166f7cb282f58c753c2e",
+  "seed": 20261226,
+  "device": "cpu",
+  "rank": 4,
+  "trainable_parameters": 15364,
+  "doc_counts": {
+    "train": 84,
+    "validation": 18,
+    "test": 18
+  },
+  "row_counts": {
+    "train": 368,
+    "validation": 80,
+    "test": 80
+  },
+  "test_codes": [
+    "DEMO2-0350",
+    "DEMO2-0024",
+    "DEMO2-0184",
+    "DEMO2-0080",
+    "DEMO2-0446",
+    "DEMO2-0190",
+    "DEMO2-0485",
+    "DEMO2-0012",
+    "DEMO2-0392",
+    "DEMO2-0456",
+    "DEMO2-0048",
+    "DEMO2-0201",
+    "DEMO2-0136",
+    "DEMO2-0015",
+    "DEMO2-0386",
+    "DEMO2-0371",
+    "DEMO2-0013",
+    "DEMO2-0176"
+  ],
+  "epochs": 3,
+  "batch": 16,
+  "validation_exact": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "elapsed_seconds": 8.52,
+  "external_api_calls": 0,
+  "results": {
+    "held_out": {
+      "rules": {
+        "n": 80,
+        "correct_fields": 60,
+        "wrong_fields": 0,
+        "missed": 0,
+        "false_positive": 0,
+        "correct_empty": 20,
+        "exact": 1.0,
+        "cited_correct_fields": 60,
+        "errors": []
+      },
+      "adapted": {
+        "n": 80,
+        "correct_fields": 60,
+        "wrong_fields": 0,
+        "missed": 0,
+        "false_positive": 0,
+        "correct_empty": 20,
+        "exact": 1.0,
+        "cited_correct_fields": 60,
+        "errors": []
+      }
+    },
+    "challenge": {
+      "rules": {
+        "n": 10,
+        "correct_fields": 3,
+        "wrong_fields": 0,
+        "missed": 3,
+        "false_positive": 0,
+        "correct_empty": 4,
+        "exact": 0.7,
+        "cited_correct_fields": 3,
+        "errors": [
+          {
+            "code": "KH-01",
+            "version": "01",
+            "anchor": "A",
+            "text": "Doanh số của đơn vị trong năm qua phải đạt ít nhất 2,5 tỷ đồng.",
+            "gold": {
+              "field": "revenue",
+              "amount": 2500000000,
+              "unit": "VND"
+            },
+            "prediction": null
+          },
+          {
+            "code": "KH-01",
+            "version": "01",
+            "anchor": "B",
+            "text": "Hợp đồng có tính chất tương đương đạt từ 950 triệu đồng.",
+            "gold": {
+              "field": "similar_contract",
+              "amount": 950000000,
+              "unit": "VND"
+            },
+            "prediction": null
+          },
+          {
+            "code": "KH-02",
+            "version": "01",
+            "anchor": "A",
+            "text": "Thư bảo đảm dự thầu phải còn giá trị tối thiểu 120 ngày.",
+            "gold": {
+              "field": "guarantee_days",
+              "amount": 120,
+              "unit": "ngày"
+            },
+            "prediction": null
+          }
+        ]
+      },
+      "adapted": {
+        "n": 10,
+        "correct_fields": 4,
+        "wrong_fields": 1,
+        "missed": 1,
+        "false_positive": 1,
+        "correct_empty": 3,
+        "exact": 0.7,
+        "cited_correct_fields": 4,
+        "errors": [
+          {
+            "code": "KH-01",
+            "version": "01",
+            "anchor": "A",
+            "text": "Doanh số của đơn vị trong năm qua phải đạt ít nhất 2,5 tỷ đồng.",
+            "gold": {
+              "field": "revenue",
+              "amount": 2500000000,
+              "unit": "VND"
+            },
+            "prediction": null
+          },
+          {
+            "code": "KH-03",
+            "version": "01",
+            "anchor": "B",
+            "text": "Nhà thầu cung cấp tài liệu xác nhận doanh thu tối thiểu 1.100.000.000 VND.",
+            "gold": {
+              "field": "revenue",
+              "amount": 1100000000,
+              "unit": "VND"
+            },
+            "prediction": {
+              "field": "similar_contract",
+              "amount": 1100000000,
+              "unit": "VND"
+            }
+          },
+          {
+            "code": "KH-05",
+            "version": "01",
+            "anchor": "B",
+            "text": "Bên mua thanh toán phần còn lại sau 45 ngày.",
+            "gold": null,
+            "prediction": {
+              "field": "guarantee_days",
+              "amount": 45,
+              "unit": "ngày"
+            }
+          }
+        ]
+      }
+    }
+  }
+}

@@ -15,12 +15,18 @@ from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
 import bid_workspace
+from r2_core import router as core_router
+from r2_analysis import router as analysis_router
+from r2_ai import router as ai_router
+from r2_special import router as special_router
 from engine import EVIDENCE, TENDERS, choose, extract
 from procurement import catalog_db, collection_file, list_notices, notice_detail, notice_material, save_material
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 DB = Path(os.environ.get("BIDSPHERE_DB", DATA / "workspace.sqlite3"))
 app = FastAPI(title="BidSphere")
+for router in (core_router, analysis_router, ai_router, special_router):
+    app.include_router(router)
 
 
 def store():

@@ -184,6 +184,7 @@ def case_queue():
         if notice:
             items.append({"code": code, "version": version, "decision": row["decision"],
                           "name": notice["name"], "closes_at": notice["closes_at"],
+                          "budget": notice.get("price") if notice.get("price_unit") == "VND" else None,
                           "profile_changed": bool(row["decision"] and row["reviewed_profile"] != team_revision),
                           "newer_saved": notice["saved_versions"][0]["version"] != version,
                           "tasks": by_case.get((code, version), [])})
