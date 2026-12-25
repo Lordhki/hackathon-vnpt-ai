@@ -12,6 +12,7 @@ export function replaceLegacyRoute() {
   const work = params.get('tab') === 'du-thau'
   const code = params.get('tbmt')
   const version = params.get('phien-ban')
+  if (!work && !code && (!params.size || params.has('days') || params.has('view'))) return
   const target = code && version
     ? (work ? caseUrl : noticeUrl)(code, version)
     : work ? '/du-thau' : '/co-hoi'

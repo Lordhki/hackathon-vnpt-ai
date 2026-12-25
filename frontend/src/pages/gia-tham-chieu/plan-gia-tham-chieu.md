@@ -37,3 +37,19 @@ Giá tham chiếu                      [Theo gói | Theo mặt hàng]
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/phan-tich/gia-tham-chieu`. Lọc gói, loại mã đang đối chiếu và dữ liệu giá thiếu, sai đơn vị, hủy hoặc chưa xác minh cấp gói. Người dùng chọn từng dòng đã đối chiếu, dải chỉ hiện từ 5 dòng đã chọn. Tab mặt hàng cần nguồn đơn giá theo quy cách.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Người lập giá** cần hiểu gói hoặc mặt hàng tương đương đang có dải giá nào và dựa vào mẫu gì.
+
+- **Bố cục.** Đưa số ứng viên, số đã chọn và bảng lý do loại lên trước khi thiếu mẫu. Với kho đã kiểm, mở đầu bằng **0 ứng viên theo gói** và khả năng xem các mẫu bị loại; giải thích giá trúng cần đủ dữ liệu để so được.
+- **Biểu đồ.** Từ 5 dòng đã đối chiếu theo ngưỡng hiện có, hiện dải **P10–P90**, trung vị, số mẫu và các điểm giá có thể mở nguồn. Ghi rõ ngưỡng này là điều kiện hiển thị, mẫu ít làm phân vị nhạy với từng dòng. Khi có nhiều kỳ đủ mẫu cùng quy cách, thêm đường trung vị theo kỳ với dải phân vị và số mẫu từng kỳ. Khi đủ thông tin số lượng, thử đồ thị điểm đơn giá so với quy mô mua, tách cùng đơn vị, cấu hình và cách tính thuế.
+- **Nghiệm thu.** Thử tập có 0, 4 và 5 mẫu đã chọn. Kiểm loại gói đang đối chiếu, gói/lô sai cấp, giá thiếu và sai đơn vị. Đối chiếu điểm, phân vị và bảng nguồn theo cùng tập.
+
+### Đã triển khai sau review
+
+Số ứng viên, số đã chọn và lý do loại ở trước bảng. Từ năm dòng đã đối chiếu hiện P10, trung vị, P90 và điểm giá mở đúng mã/bản. Playwright kiểm 0/4/5 mẫu. Chuỗi theo kỳ và quan hệ đơn giá–số lượng còn phụ thuộc dữ liệu chi tiết.
+
+### Mật độ và cỡ chữ
+
+Tách tóm tắt và bảng nguồn thành hai vùng cạnh nhau khi có ứng viên. Nếu chưa có ứng viên, hiển thị lý do ngay trong bảng tóm tắt và ẩn khung nguồn trống. Khung kết quả xếp dọc khi hẹp.

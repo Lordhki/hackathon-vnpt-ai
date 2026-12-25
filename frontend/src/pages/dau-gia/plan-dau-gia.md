@@ -35,3 +35,19 @@ Dùng một lô ô tô thi hành án có lịch đổi, hai lô đất cùng th�
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/dau-gia`. Chế độ xem thử có thông báo, kết quả và lựa chọn tổ chức. Lọc tên, tỉnh, loại tài sản, nguồn và mốc. Chi tiết tách giá khởi điểm, đặt trước và trúng. Luồng chưa có nguồn đấu giá được cấp quyền.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Người xem tài sản** cần biết ngày phải hành động và cách đọc các mức giá của chính lô đang xem.
+
+- **Bố cục.** Đưa hạn đăng ký, thời gian tổ chức và nguồn lên đầu thẻ tài sản. Timeline hiện lịch mới nhất và lối vào lịch sử thay đổi. Hiện giá khởi điểm, tiền đặt trước và giá trúng ở ba vị trí có nhãn rõ ràng.
+- **Biểu đồ.** Khi có tập hợp lệ, dùng cột số phiên theo tuần và thanh so giá khởi điểm với giá trúng của các lô đã xác minh. Tiền đặt trước hiển thị riêng vì là khoản điều kiện tham gia. Khi có lịch sử lô đất và diện tích xác nhận, thử đồ thị điểm giá trúng/m² theo thời gian, lọc theo loại tài sản và địa bàn. Ghi phạm vi **lô đấu giá có giá công bố** và số lượng lô. Chuỗi thị trường bất động sản rộng hơn cần nguồn giao dịch riêng.
+- **Nghiệm thu.** Lô đổi lịch cho đúng ngày gần nhất; lô chưa công bố giá trúng giữ trạng thái thiếu. Chọn điểm trên biểu đồ mở được đúng lô và kiểm giá/m² từ giá trúng và diện tích nguồn.
+
+### Đã triển khai sau review
+
+Màn xem thử đặt lịch, nguồn mô phỏng và trạng thái lên đầu, xem lịch cũ qua mục mở rộng. Lô có giá trúng hiện thanh so giá khởi điểm và giá trúng, tiền đặt trước đứng riêng. Giá/m² và thống kê phiên thật chờ dữ liệu có lịch, diện tích và kết quả xác minh.
+
+### Mật độ và cỡ chữ
+
+Khi có lô đang xem, lịch và giá của lô nằm cạnh danh sách trên desktop. Trước khi bật mô phỏng, giữ trạng thái nguồn gọn trong khung tra cứu. Khung kết quả xếp dọc khi hẹp.

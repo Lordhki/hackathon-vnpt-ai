@@ -43,3 +43,19 @@ Danh sách toàn chiều rộng · Tên | MST | Vai trò quan sát | Nguồn
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/phan-tich/to-chuc`. Chọn mã theo vai trò, tách trùng tên, mở tháng để lọc bảng, so A/B trong cùng phạm vi và mở báo cáo. Có phạm vi bản lưu, độ phủ tải chi tiết. Vai trò nhà thầu chỉ ghi nhận mã trúng từ nguồn, cần lượt dự và liên danh để tính tỷ lệ và quan hệ.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Chuyên viên phân tích đối tác hoặc đối thủ** cần nhận diện đúng tổ chức và so lịch sử trong cùng vai trò.
+
+- **Bố cục.** Khi đi từ gói, mở sẵn mã và vai trò. Khi vào trực tiếp, đặt tìm theo tên/mã tổ chức trước bộ lọc nâng cao. Lượt kiểm với vai trò mặc định có 0 định danh; trạng thái này cần chỉ rõ phạm vi bản lưu và cho đổi vai trò hoặc trở về gói nguồn.
+- **Biểu đồ.** Dùng cột theo tháng/quý cho số gói có ghi nhận theo vai trò. Thêm thanh ngang so A/B cùng kỳ, vai trò, mẫu số và thang đo. Khi chuỗi đủ kỳ, dùng đường xu hướng và chấm chọn kỳ để lọc bảng. Chỉ tính tỷ lệ trúng khi có số lượt dự hợp lệ; tách phương thức và cho xem mẫu số. Phân tích tập trung nhà thầu chỉ hiện theo tập kết quả đủ trường để đo thị phần trong phạm vi đó.
+- **Nghiệm thu.** Mở hai tổ chức trùng tên theo mã, bấm một kỳ và kiểm số gói trong bảng. Thử tổ chức có bản ghi trúng nhưng thiếu lượt dự để xác nhận trạng thái thiếu mẫu số.
+
+### Đã triển khai sau review
+
+Tìm tên/mã và chọn vai trò ở trên, bộ lọc thông báo gập. Khi thiếu định danh, hiện phạm vi bản lưu và lối kiểm nguồn. Có cột tháng/quý lọc lịch sử, thanh và bảng A/B theo cùng vai trò và kỳ. Thiếu lượt dự thì chưa tính tỷ lệ trúng. Dãy lịch sử và thị phần cần thêm nguồn có độ phủ phù hợp.
+
+### Mật độ và cỡ chữ
+
+Khi đã chọn tổ chức, phần nhận diện và so sánh đặt cạnh lịch sử thông báo trên desktop. Nếu chưa chọn, phần tra cứu dùng một cột. Khung kết quả xếp dọc khi hẹp.

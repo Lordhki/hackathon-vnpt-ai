@@ -1,4 +1,4 @@
-import { Activity, Bell, BriefcaseBusiness, Building2, Calculator, Files, FolderCheck, Gavel, Pill, Search, TrendingUp } from 'lucide-react'
+import { Activity, Bell, LayoutDashboard, BriefcaseBusiness, Building2, Calculator, Files, FolderCheck, Gavel, Pill, Search, TrendingUp } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { Button } from '@/components/ui/button'
@@ -8,11 +8,14 @@ import { BidCase, BidQueue } from './BidWorkspace'
 import { Capability } from './pages/ho-so-nang-luc/Capability'
 import { BidPortfolio } from './BidPortfolio'
 import { replaceLegacyRoute, routeParts } from './routes'
+import { OverviewPage } from './pages/tong-quan/Overview'
 import './styles.css'
 import './dashboard.css'
 import './pages/co-hoi/procurement.css'
 import './bidWorkspace.css'
 import './pages/shared/records.css'
+import './pages/shared/page-density.css'
+import './pages/tong-quan/overview.css'
 import { Watch } from './pages/theo-doi/Watch'
 import { RelatedRecords } from './pages/ho-so-lien-quan/RelatedRecords'
 import { Organizations } from './pages/phan-tich-to-chuc/Organizations'
@@ -44,6 +47,7 @@ const extensionGroups = [
 ] as const
 const extensions = extensionGroups.flatMap(group => [...group.items])
 const groups = [{ id: 'procurement', items: [
+  { id: 'tong-quan', label: 'Tổng quan', icon: LayoutDashboard },
   { id: 'co-hoi', label: 'Cơ hội', icon: Search },
   { id: 'du-thau', label: 'Không gian dự thầu', icon: BriefcaseBusiness },
   { id: 'nang-luc', label: 'Hồ sơ năng lực', icon: FolderCheck },
@@ -60,11 +64,12 @@ function App() {
     window.addEventListener('popstate', refresh)
     return () => window.removeEventListener('popstate', refresh)
   }, [])
-  const [section, subpage, edition] = parts
+  const [section = 'tong-quan', subpage, edition] = parts
   const extension = extensions.find(item => item.id === parts.join('/'))
-  const active = extension?.id ?? (section === 'du-thau' || section === 'nang-luc' ? section : 'co-hoi')
+  const active = extension?.id ?? (section === 'tong-quan' || section === 'du-thau' || section === 'nang-luc' ? section : 'co-hoi')
   const [code, version] = subpage?.split('~') ?? []
   let page = <section className="panel"><p>Không tìm thấy trang.</p><Button asChild variant="outline"><a href="/co-hoi">Về Cơ hội</a></Button></section>
+  if (section === 'tong-quan' && !subpage) page = <OverviewPage />
   if (extension) page = <extension.page key={extension.id} />
   if (section === 'co-hoi' && (!subpage || edition) && parts.length <= 3) page = <ProcurementCatalog />
   if (section === 'nang-luc' && !subpage) page = <Capability />

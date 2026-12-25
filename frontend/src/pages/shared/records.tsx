@@ -151,15 +151,18 @@ export const noticeColumns = [
   { label: 'Giá gói', render: (row: Notice) => formatPrice(row.price, row.price_unit) },
 ]
 
-export function Bars({ values, selected, onSelect, label }: {
+export function Bars({ values, selected, onSelect, label, vertical = false, format = String }: {
   values: [string, number][]; selected: string; onSelect: (value: string) => void; label: string
+  vertical?: boolean; format?: (value: number) => string
 }) {
   const max = Math.max(1, ...values.map(([, value]) => value))
-  return <div className="records-bars" role="group" aria-label={label}>
+  return <div className={vertical ? 'records-bars records-columns' : 'records-bars'} role="group" aria-label={label}>
     {values.map(([key, value]) => <button type="button" key={key} aria-pressed={selected === key} onClick={() => onSelect(selected === key ? '' : key)}>
-      <span>{key}</span><span className="procurement-track" aria-hidden="true"><span style={{ width: 100 * value / max + '%' }} /></span><strong>{value}</strong>
+      <span>{key}</span><span className="procurement-track" aria-hidden="true">
+        <span style={vertical ? { height: 100 * value / max + '%' } : { width: 100 * value / max + '%' }} />
+      </span><strong>{format(value)}</strong>
     </button>)}
-    <div className="records-axis"><span>0</span><span>{max}</span></div>
+    <div className="records-axis" aria-hidden="true"><span>{format(0)}</span><span>{format(max)}</span></div>
   </div>
 }
 

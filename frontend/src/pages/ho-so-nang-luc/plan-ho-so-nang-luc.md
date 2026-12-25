@@ -61,3 +61,19 @@ Hồ sơ năng lực            Doanh nghiệp · Bản đang dùng · Lần xá
 ## Đã chạy trên API hiện có
 
 Bố cục 60/40 đặt thông tin và giá trị khai báo bên trái, ghi chú minh chứng bên phải. Tablet và mobile đọc form trước. Doanh thu bằng 0 và doanh thu chưa khai có thể phân biệt ngay trong form. Ca lưu gửi revision hiện tại, giữ bản sửa khi API trả 409 và yêu cầu xác nhận trước khi bỏ nội dung để tải lại. Thử tải lại sau khi lưu để kiểm dữ liệu còn nguyên. Cần hợp đồng riêng cho tệp minh chứng, hiệu lực từng mục và phiên bản được chọn để tạo gợi ý.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Người phụ trách hồ sơ** cần biết mục nào thiếu để rà gói đang chọn và mục nào cần cập nhật.
+
+- **Bố cục.** Đưa tóm tắt tài chính, hợp đồng và nhân sự lên trên form. Với dữ liệu hiện có, tách **Đã khai** và **Chưa khai**; giữ riêng số 0 và giá trị bỏ trống. Hiện kỳ, đơn vị và ghi chú minh chứng cùng nhóm tương ứng.
+- **Biểu đồ có điều kiện.** Khi có minh chứng cấu trúc, thêm thanh tiến độ có mẫu số theo nhóm điều kiện đang rà. Dải thời gian hết hiệu lực dùng ngày chứng từ và chỉ hiện cho giấy tờ có ngày xác minh. Xu hướng doanh thu dùng cột theo năm tài chính khi đã lưu nhiều năm cùng đơn vị, kèm dòng nguồn.
+- **Nghiệm thu.** Người dùng mở từ điều kiện thiếu về đúng mục hồ sơ khi liên kết đã có, biết trường nào cần điền và phân biệt chứng từ thiếu với doanh thu bằng 0. Giữ ca xung đột revision 409 và tải lại sau lưu.
+
+### Đã triển khai sau review
+
+Có tóm tắt doanh thu, hợp đồng và nhân sự trên form, điều hướng về đúng trường. Giá bằng 0 hiển thị thành 0 ₫, giá rỗng ghi Chưa khai. Kiểm giữ bản sửa sau 409 và tải lại sau lưu. Biểu đồ hiệu lực, tiến độ xác minh và doanh thu theo năm cần chứng từ cấu trúc hoặc lịch sử nhiều kỳ.
+
+### Mật độ và cỡ chữ
+
+Khung khai báo và khung minh chứng vẫn cạnh nhau trên desktop. Nhóm trường khai báo dùng hai cột khi đủ chỗ, nhân sự trải toàn cột. Tóm tắt và form dễ đọc hơn. Khung kết quả xếp dọc khi hẹp.

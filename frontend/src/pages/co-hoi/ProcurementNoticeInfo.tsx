@@ -2,6 +2,7 @@ import { ArrowUpRight, CalendarDays, ClipboardCheck } from 'lucide-react'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
+import { noticeUrl } from '@/routes'
 import { formatPrice, formatTime, noticeTime } from '@/procurementFormat'
 
 const decisionLabels = {
@@ -70,7 +71,9 @@ function AwardPriceChart({ notice }: { notice: NoticeFacts }) {
   </figure>
 }
 
-export function NoticeTimeline({ notice }: { notice: NoticeFacts }) {
+export function NoticeTimeline({ notice, officialUrl, versions = [], code }: {
+  notice: NoticeFacts; officialUrl?: string | null; versions?: { version: string; collected_at: string }[]; code?: string
+}) {
   const events = [
     { label: 'Đăng thông báo', date: notice.published_at || notice.published_on },
     { label: 'Đóng thầu', date: notice.closes_at },
@@ -79,6 +82,10 @@ export function NoticeTimeline({ notice }: { notice: NoticeFacts }) {
     { label: 'Công bố kết quả', date: notice.award_published_at, result: true },
     { label: 'Hủy thầu', date: notice.canceled_at },
     { label: 'Hủy kết quả', date: notice.award_canceled_at, result: true },
+    ...versions.filter(() => versions.length > 1).map(version => ({
+      label: 'Lưu phiên bản ' + version.version, date: version.collected_at && version.collected_at.replace(' ', 'T') + 'Z',
+      href: code ? noticeUrl(code, version.version) : undefined,
+    })),
   ].flatMap(event => {
     if (!event.date) return []
     const timestamp = noticeTime(event.date)
@@ -90,8 +97,10 @@ export function NoticeTimeline({ notice }: { notice: NoticeFacts }) {
       <h2 id="notice-timeline">Các mốc của gói thầu</h2><p>Hiển thị theo thời điểm ghi nhận, giờ Việt Nam.</p>
     </div></div>
     {events.length > 0 ? <ol className="notice-events">
-      {events.map(event => <li key={event.label} data-result={event.result || undefined}>
-        <strong>{event.label}</strong><time dateTime={event.date.length === 10 ? event.date : new Date(event.timestamp).toISOString()}>{formatTime(event.date)}</time>
+      {events.map(event => <li key={event.label} data-result={('result' in event && event.result) || undefined}>
+        <strong>{'href' in event && event.href ? <a className="row-link" href={event.href}>{event.label}</a>
+          : officialUrl && (event.label === 'Đăng thông báo' || event.label === 'Đóng thầu' || event.label === 'Mở thầu' || event.label === 'Lịch mở thầu')
+            ? <a className="row-link" href={officialUrl} target="_blank" rel="noreferrer">{event.label}</a> : event.label}</strong><time dateTime={event.date.length === 10 ? event.date : new Date(event.timestamp).toISOString()}>{formatTime(event.date)}</time>
       </li>)}
     </ol> : <p className="empty">Bản lưu chưa có mốc thời gian.</p>}
   </section>

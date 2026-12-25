@@ -27,11 +27,11 @@ export function Auctions() {
     && (!province || row.province.toLowerCase().includes(province.trim().toLowerCase()))
     && (!term || (row.code + ' ' + row.name).toLowerCase().includes(term.trim().toLowerCase()))
     && (!before || row[dateField] <= before)).sort((a,b) => a[dateField].localeCompare(b[dateField]))
-  return <div className="records-page">
+  return <div className="records-page page-density auction-page">
     <section className="panel"><div className="panel-heading"><h2>Tra cứu tài sản và kết quả</h2>
       <p>{enabled ? 'Dữ liệu mô phỏng · Một dòng là một lô.' : 'Chưa nối nguồn thông báo và kết quả đấu giá.'}</p></div>
       <Button variant="outline" aria-pressed={enabled} onClick={() => { setEnabled(!enabled); setChosen(undefined) }}>{enabled ? 'Tắt dữ liệu mô phỏng' : 'Xem thử với dữ liệu mô phỏng'}</Button>
-      <div className="records-actions">
+      {enabled && <div className="records-actions auction-filters">
         <Select label="Loại hồ sơ" value={mode} options={ [['notice', 'Thông báo'], ['result', 'Kết quả'], ['organizer', 'Lựa chọn tổ chức đấu giá']] } onChange={value => { setMode(value); setChosen(undefined) }} />
         <Field label="Tên hoặc mã tài sản"><Input value={term} onChange={event => setTerm(event.target.value)} /></Field>
         <Field label="Tỉnh hoặc thành phố"><Input value={province} onChange={event => setProvince(event.target.value)} /></Field>
@@ -39,32 +39,48 @@ export function Auctions() {
         <Select label="Nguồn" value={source} options={ [['','Tất cả'],['Thi hành án','Thi hành án'],['Ngân hàng','Ngân hàng'],['Tài sản công','Tài sản công']] } onChange={setSource} />
         <Select label="Mốc lọc và sắp xếp" value={dateField} options={ [['deadline','Hạn đăng ký'],['day','Ngày tổ chức']] } onChange={value => setDateField(value === 'day' ? 'day' : 'deadline')} />
         <Field label="Mốc đến ngày"><Input type="date" value={before} onChange={event => setBefore(event.target.value)} /></Field>
-      </div>
+      </div>}
+      {!enabled && <p className="empty">Chưa có tập dữ liệu đã kết nối.</p>}
     </section>
-    {chosen && <section className="panel">
-      <div className="panel-heading"><h2>{chosen.name}</h2><p>{chosen.code} · Dữ liệu mô phỏng · {chosen.province}</p></div>
-      <dl className="records-readout">
-        <div><dt>Trạng thái</dt><dd>{chosen.status}</dd></div>
-        <div><dt>Hạn đăng ký hiện tại</dt><dd>{formatTime(chosen.deadline)}</dd></div>
-        {chosen.code === organizer.code ? <div><dt>Quyết định chọn đơn vị</dt><dd>Chưa công bố</dd></div> : <>
-          <div><dt>Giá khởi điểm</dt><dd>{formatPrice(chosen.start,'VND')}</dd></div>
-          <div><dt>Tiền đặt trước</dt><dd>{formatPrice(chosen.deposit,'VND')}</dd></div>
-          <div><dt>Giá trúng</dt><dd>{chosen.award === null ? 'Chưa công bố' : formatPrice(chosen.award,'VND')}</dd></div>
-        </>}
-      </dl>
-      {chosen.previous && <p>Hạn cũ {formatTime(chosen.previous)}. Lịch tổ chức {formatTime(chosen.day)}.</p>}
-      <Button variant="outline" onClick={() => setChosen(undefined)}>Về danh sách</Button>
-    </section>}
-    <section className="panel"><h2>Danh sách {mode === 'result' ? 'kết quả' : 'hồ sơ'}</h2>
-      <RecordTable key={mode + term + province + type + source + before + dateField} title="Hồ sơ đấu giá" items={items} rowKey={row => row.code}
-        empty={!enabled ? 'Chưa có tập dữ liệu đã kết nối.' : 'Không có hồ sơ khớp bộ lọc.'}
-        columns={[
-          { label: 'Tài sản', render: row => <><button className="row-link" onClick={() => setChosen(row)}>{row.name}</button><small>{row.code} · {row.source}</small></> },
-          { label: 'Nơi có tài sản', render: row => row.province },
-          { label: dateField === 'deadline' ? 'Hạn đăng ký' : 'Ngày tổ chức', render: row => formatTime(row[dateField]) },
-          { label: mode === 'organizer' ? 'Trạng thái' : mode === 'result' ? 'Giá trúng' : 'Giá khởi điểm', render: row => mode === 'organizer' ? row.status
-            : mode === 'result' && row.award === null ? 'Chưa công bố' : formatPrice(mode === 'result' ? row.award : row.start, 'VND') },
-        ]} />
-    </section>
+    {enabled && <div className="page-side-layout">
+      {chosen && <section className="panel" id="auction-detail" tabIndex={-1}>
+        <div className="panel-heading"><h2>{chosen.name}</h2><p>{chosen.code} · Dữ liệu mô phỏng · {chosen.province}</p></div>
+        <dl className="records-readout">
+          <div><dt>Trạng thái</dt><dd>{chosen.status}</dd></div>
+          <div><dt>Nguồn mô phỏng</dt><dd>{chosen.source}</dd></div>
+          <div><dt>Ngày tổ chức</dt><dd>{formatTime(chosen.day)}</dd></div>
+          <div><dt>Hạn đăng ký hiện tại</dt><dd>{formatTime(chosen.deadline)}</dd></div>
+          {chosen.code === organizer.code ? <div><dt>Quyết định chọn đơn vị</dt><dd>Chưa công bố</dd></div> : <>
+            <div><dt>Giá khởi điểm</dt><dd>{formatPrice(chosen.start,'VND')}</dd></div>
+            <div><dt>Tiền đặt trước</dt><dd>{formatPrice(chosen.deposit,'VND')}</dd></div>
+            <div><dt>Giá trúng</dt><dd>{chosen.award === null ? 'Chưa công bố' : formatPrice(chosen.award,'VND')}</dd></div>
+          </>}
+        </dl>
+        {chosen.start != null && chosen.award != null && <figure className="auction-price-comparison">
+          <figcaption>So giá của lô đang xem · Dữ liệu mô phỏng</figcaption>
+          {([['Giá khởi điểm', chosen.start], ['Giá trúng', chosen.award]] as const).map(([label, value]) =>
+            <div key={label} className="resource-use">
+              <div><strong>{label}</strong><span>{formatPrice(value, 'VND')}</span></div>
+              <meter min={0} max={Math.max(chosen.start ?? 0, chosen.award ?? 0, 1)} value={value} aria-label={label} />
+            </div>)}
+        </figure>}
+        {chosen.previous && <details>
+          <summary className="row-link">Lịch sử đổi lịch</summary>
+          <p>Hạn cũ {formatTime(chosen.previous)}. Lịch tổ chức {formatTime(chosen.day)}.</p>
+        </details>}
+        <Button variant="outline" onClick={() => setChosen(undefined)}>Về danh sách</Button>
+      </section>}
+      <section className="panel"><h2>Danh sách {mode === 'result' ? 'kết quả' : 'hồ sơ'}</h2>
+        <RecordTable key={mode + term + province + type + source + before + dateField} title="Hồ sơ đấu giá" items={items} rowKey={row => row.code}
+          empty="Không có hồ sơ khớp bộ lọc."
+          columns={[
+            { label: 'Tài sản', render: row => <><button className="row-link" onClick={() => { setChosen(row); requestAnimationFrame(() => document.getElementById('auction-detail')?.focus()) }}>{row.name}</button><small>{row.code} · {row.source}</small></> },
+            { label: 'Nơi có tài sản', render: row => row.province },
+            { label: dateField === 'deadline' ? 'Hạn đăng ký' : 'Ngày tổ chức', render: row => formatTime(row[dateField]) },
+            { label: mode === 'organizer' ? 'Trạng thái' : mode === 'result' ? 'Giá trúng' : 'Giá khởi điểm', render: row => mode === 'organizer' ? row.status
+              : mode === 'result' && row.award === null ? 'Chưa công bố' : formatPrice(mode === 'result' ? row.award : row.start, 'VND') },
+          ]} />
+      </section>
+    </div>}
   </div>
 }

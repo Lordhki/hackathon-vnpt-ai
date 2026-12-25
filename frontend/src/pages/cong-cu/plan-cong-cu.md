@@ -34,3 +34,19 @@ Tích hợp                    [Tiện ích trình duyệt | MCP | API]
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/cong-cu`. Dự toán thuốc/xây dựng tách danh mục, cho khai dòng, kiểm đơn vị, ghi kỳ và căn cứ, duyệt từng giá và xuất dòng đã duyệt. Tích hợp có tài liệu và phép kiểm đọc API hiện có; MCP/tiện ích chưa có kết nối. Nháp dùng trong phiên, nhập tệp đối chiếu và quản trị kết nối cần bổ sung.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Người lập dự toán** cần biết đã duyệt bao nhiêu tiền, còn thiếu dòng nào và khoản nào chi phối chi phí.
+
+- **Bố cục.** Đưa tổng tiền đã duyệt và số dòng chưa có căn cứ lên đầu. Bấm số dòng để lọc bảng. Giữ ô nhập giá, thuế, đơn vị và nguồn cạnh dòng đang chọn. Đặt tích hợp trong tab phụ.
+- **Biểu đồ.** Khi có nhiều hạng mục đã duyệt, thêm thanh ngang xếp theo thành tiền trên cùng cơ sở thuế, cho bấm để mở dòng. Khi có kịch bản thay đơn giá/số lượng được lưu, thử biểu đồ thác nước giải thích chênh lệch hai tổng. Hiện các giả định và phần chi phí còn thiếu.
+- **Nghiệm thu.** Tổng các thanh bằng tổng dòng đã duyệt trong đúng phạm vi lọc. Dòng thiếu căn cứ xuất hiện trong hàng đợi bổ sung. Đối chiếu bảng với CSV và giữ thông tin nguồn của mọi dòng xuất.
+
+### Đã triển khai sau review
+
+Tổng đã duyệt và số dòng cần căn cứ nằm trên đầu. Bấm số dòng để chỉ xem dòng chưa duyệt. Thanh thành tiền chỉ hiện cho từ hai dòng cùng cơ sở thuế xác định và mở đúng dòng. CSV giữ kỳ, căn cứ, cơ sở thuế và dấu mẫu mô phỏng. Thác nước cần cơ chế lưu kịch bản trước/sau.
+
+### Mật độ và cỡ chữ
+
+Bộ chọn dự toán/tích hợp nằm chung hàng tiêu đề. Danh mục dùng một vùng khi chưa chọn dòng. Khung căn cứ chỉ mở khi chọn dòng và nằm cạnh danh mục ở desktop. Khung kết quả xếp dọc khi hẹp.

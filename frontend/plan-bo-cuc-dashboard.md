@@ -2,6 +2,8 @@
 
 **Bản phác để duyệt luồng và mật độ.** Kế hoạch nền giữ sitemap và phạm vi chung. Mỗi plan trang giữ bản phác, thao tác, dữ liệu và ca kiểm riêng. Thiết kế dùng shell và theme sáng/tối của BidSphere. [Kế hoạch tái thiết](../docs/personal/ke-hoach-tai-thiet-bidsphere.md) · [Chuẩn giao diện](../docs/personal/DESIGN.md) · [Tài liệu IDV](../docs/personal/dashboard-visualization.md)
 
+Đọc [đề xuất giao diện và biểu đồ sau vòng Playwright](#đề-xuất-giao-diện-và-biểu-đồ--25122026) để xem thay đổi theo đợt và lối đến từng plan trang.
+
 ## Trang, điểm vào và thứ tự đọc
 
 | Trang | Vào từ | Nhìn trước → thao tác → chứng cứ |
@@ -133,3 +135,51 @@ Sidebar giữ ba mục lõi ở đầu. Tám tuyến mới chia thành Hồ sơ 
 | Theo dõi | Lưu bộ lọc và inbox tại trình duyệt, kiểm thay đổi thủ công. Cần API đội và dịch vụ chạy nền để đồng bộ, phân quyền và gửi email. |
 | Y tế, Đấu giá | Luồng xem thử gắn nhãn mô phỏng. Cần nguồn hợp lệ để chuyển sang dữ liệu thật. |
 | Công cụ | Dự toán nhập và duyệt giá theo dòng, xuất CSV. Kiểm đọc API hiện có. MCP, tiện ích, nhập tệp và quản trị kết nối là các đầu vào tiếp theo. |
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+Đây là hướng sửa để duyệt ở wireframe. Các mục trên ghi bối cảnh, bố cục và trạng thái đã triển khai. Vòng Playwright trên kho cục bộ thấy Cơ hội có 21 mã trong ngày đăng 24–25/12, mục danh sách xuống dưới màn đầu mobile, Thị trường chỉ có một kỳ và Giá tham chiếu chưa có ứng viên. Vì vậy, đợt đầu dùng trực quan hóa để đưa quyết định dự thầu lên trước. Đợt phân tích mở rộng theo độ phủ và nhu cầu đã xác minh.
+
+### Chỉnh sửa dùng chung
+
+- **Thứ tự đọc.** Trang tra cứu ưu tiên bộ lọc chính và kết quả. Trang quyết định ưu tiên tên gói, hạn, điều kiện chặn, phương án và thao tác. Trang phân tích ưu tiên phạm vi, một biểu đồ chính, các biểu đồ giải thích bên dưới rồi tới bảng nguồn. Duyệt lại mật độ khung và khoảng trắng để ba loại màn dễ phân biệt.
+- **Nhận diện.** Giữ shell, font Be Vietnam Pro và token sáng/tối hiện tại. Dùng màu cam cho hành động chính. Làm nổi giá, hạn và mức sử dụng nguồn lực bằng cỡ chữ, độ đậm, vị trí và số căn thẳng hàng. Dùng cách viết gọn như **3,13 tỷ ₫** ở tổng quan, có số chính xác ở chi tiết.
+- **Lối vào danh mục.** Đặt lối **Danh mục dự kiến** ở hàng đợi của Không gian dự thầu. Các nhóm sidebar giữ cách hiển thị tĩnh đã chốt.
+- **Tương tác.** Điểm, thanh hoặc mốc dùng để lọc cần nhận focus, có nhãn giá trị và dùng được bằng chạm/bàn phím. Khi chọn, hiển thị bộ lọc đang áp dụng và cách bỏ chọn. Bảng hoặc danh sách nguồn cho phép đọc các giá trị tương ứng. Khi báo cáo có xuất tệp, dùng cùng tập lọc.
+
+### Biểu đồ theo câu hỏi kinh doanh
+
+| Mảng | Câu hỏi và hình đề xuất | Điều kiện dữ liệu và nơi thực hiện |
+| --- | --- | --- |
+| **Đấu thầu** | Gói nào sắp hết hạn, đang ở mốc nào, đội còn bao nhiêu giờ và vốn? Cột đếm theo nhóm hạn, timeline hồ sơ, hai thanh nguồn lực có giới hạn. | Ngày giờ và phiên bản xác minh được. Tách A–D mô phỏng khỏi gói thật. [Cơ hội](src/pages/co-hoi/plan-co-hoi.md) · [Hồ sơ liên quan](src/pages/ho-so-lien-quan/plan-ho-so-lien-quan.md) · [Không gian dự thầu](src/pages/khong-gian-du-thau/plan-khong-gian-du-thau.md) |
+| **Vĩ mô và thị trường** | Cơ hội thay đổi thế nào qua các kỳ và ngành nào đóng góp nhiều? Đường theo tháng/quý, cột quy mô, thanh cơ cấu hoặc ma trận ngành × kỳ. Khi có nguồn, thêm CPI, sản xuất hoặc giá hàng hóa làm bối cảnh. | Kỳ, đơn vị, cách tính và độ phủ phải so sánh được. Chuỗi vĩ mô có nguồn, năm gốc và cách điều chỉnh theo công bố. [Thị trường và báo cáo](src/pages/thi-truong-bao-cao/plan-thi-truong-bao-cao.md) |
+| **Tổ chức và cạnh tranh** | Ai có hoạt động mua sắm hoặc kết quả nổi bật trong cùng phạm vi? Cột theo kỳ và thanh đối chiếu hai tổ chức cùng vai trò. | Định danh theo mã, phân vai trong dữ liệu nguồn; tỷ lệ trúng cần cả lượt dự hợp lệ. [Tổ chức](src/pages/phan-tich-to-chuc/plan-phan-tich-to-chuc.md) |
+| **Hàng hóa** | Đơn giá tương đương nằm trong dải nào và thay đổi ra sao? Dải phân vị kèm điểm mẫu, đường trung vị, đồ thị điểm đơn giá theo lượng mua. | Cùng quy cách, đơn vị và cách tính thuế; nguồn giá đã đối chiếu. [Giá tham chiếu](src/pages/gia-tham-chieu/plan-gia-tham-chieu.md) |
+| **Y tế** | Cùng hoạt chất và quy cách, các cơ sở mua với mức giá nào? Dải giá, điểm theo dòng và thanh theo cơ sở mua. | Cùng hàm lượng, dạng bào chế, đường dùng, quy cách và đơn vị so sánh. Giữ nhãn mô phỏng cho chế độ xem thử. [Y tế](src/pages/y-te/plan-y-te.md) |
+| **Bất động sản và đấu giá** | Phiên nào sắp tới, giá trúng lô đất đã công bố khác giá khởi điểm thế nào? Lịch phiên, thanh so giá, điểm giá/m² theo kỳ. | Nguồn xác nhận lịch, kết quả và diện tích. Chỉ số thị trường bất động sản cần tập giao dịch riêng. [Đấu giá](src/pages/dau-gia/plan-dau-gia.md) |
+| **Vận hành và dự toán** | Chứng từ nào sắp hết hiệu lực, thay đổi nào cần xử lý và khoản nào chi phối dự toán? Dải hết hiệu lực, cột sự kiện theo kỳ, thanh chi phí và thác nước chênh lệch. | Chỉ dùng ngày xác minh, sự kiện đã khử trùng và các dòng chi phí cùng cơ sở tính. [Hồ sơ năng lực](src/pages/ho-so-nang-luc/plan-ho-so-nang-luc.md) · [Theo dõi](src/pages/theo-doi/plan-theo-doi.md) · [Công cụ](src/pages/cong-cu/plan-cong-cu.md) |
+
+### Quy tắc dữ liệu trước khi mở biểu đồ
+
+- Mỗi biểu đồ ghi chỉ số, đơn vị, kỳ, nguồn, thời điểm cập nhật, mẫu số hoặc số mẫu và liên kết tới các dòng đứng sau số liệu. Phân biệt giá gói, giá trúng, đơn giá và giá trị danh mục. Giá trị gói được chọn và doanh thu kỳ vọng là hai chỉ số khác nhau.
+- Chuỗi thời gian dùng kỳ so sánh được. Với xu hướng theo tháng/quý, thử đường từ bốn kỳ quan sát đủ độ phủ. Kỳ chưa chốt có nhãn, kỳ thiếu để khoảng trống, kỳ 0 cần dữ liệu xác nhận. Cột so quy mô bắt đầu từ 0. Khi hai chỉ số khác đơn vị, dùng hai biểu đồ chung trục thời gian.
+- Một kỳ dùng thẻ số và biểu đồ cơ cấu nếu có nhóm có ý nghĩa. Tập không đủ mẫu dùng số mẫu, lý do thiếu hoặc bảng nguồn. Dữ liệu mô phỏng có nhãn tại biểu đồ, bản xem trước và bản xuất có chứa dữ liệu đó.
+- Khi biểu diễn địa bàn, ưu tiên thanh xếp hạng và bảng. Chỉ thử bản đồ khi vị trí là phần quan trọng của câu hỏi. Dùng kích thước điểm cho tổng tuyệt đối và kiểm mẫu số trước khi tô màu theo tỷ lệ.
+
+### Thứ tự thực hiện và nghiệm thu
+
+1. **Luồng lõi.** Duyệt wireframe Cơ hội và Chi tiết → Một gói đang rà → Danh mục dự kiến. Thử với ca thật `IB2600636833/01` và ca A–D mô phỏng. Người xem cần tìm được gói, mở đúng bằng chứng, nêu được điều kiện cần bổ sung và chỉ ra giới hạn giờ/vốn.
+2. **Nhất quán các màn hỗ trợ.** Cập nhật hàng đợi, Theo dõi, Hồ sơ năng lực, Hồ sơ liên quan và trạng thái thiếu mẫu của Tổ chức/Giá. Kiểm nhiệm vụ vẫn làm được với dữ liệu thật hiện có.
+3. **Mở rộng phân tích.** Bổ sung đường Thị trường sau khi kiểm lịch sử, rồi duyệt các biểu đồ theo ngành, giá, tổ chức, y tế hoặc đấu giá theo từng nguồn. Phần vĩ mô và bất động sản là đề xuất mở rộng cần xác minh nguồn, kỳ và cách dùng trước khi đưa vào demo sản phẩm.
+4. **Kiểm bằng Playwright CLI.** Duyệt ảnh 1440, 768 và 390 px ở hai theme, kiểm thao tác bàn phím và trạng thái tải, rỗng, thiếu kỳ, lỗi, mô phỏng. Đối chiếu số khi chọn hoặc bỏ điểm với bảng nguồn và tệp xuất. Cho chuyên viên và trưởng nhóm thử từng quyết định trên wireframe trước khi chuyển sang mã.
+
+### Phạm vi đã triển khai sau review
+
+- Cơ hội đưa bộ lọc chính, tổng quan gập và bảng lên trước. Không gian đưa danh mục và điều kiện chặn lên đầu quyết định.
+- Các trang phân tích dùng phạm vi và nguồn sẵn có. Một kỳ dùng cơ cấu, nhiều kỳ quan sát dùng cột. Tập giá đã đối chiếu dùng dải và điểm. Bộ xem thử Y tế/Đấu giá tiếp tục có nhãn riêng.
+- Chờ đầu vào có thể kiểm chứng cho đường xu hướng, giá/m², chỉ số vĩ mô, lịch hết hiệu lực, phân bổ tải theo tuần, biểu đồ so nhiều kịch bản, chuỗi đơn giá và phân tích thị phần. Các phần còn thiếu theo dõi trong plan trang tương ứng.
+
+
+## Lần 2 · Trang đầu Tổng quan
+
+Từ 26/12/2026, `/` và `/tong-quan` mở Tổng quan. Các số trên trang đọc API mốc 2 theo kỳ của lô demo. Mục Cơ hội và những tuyến đang có tiếp tục dùng luồng của từng trang. [Plan Tổng quan](src/pages/tong-quan/plan-tong-quan.md) · [Checklist tiếp theo](../plan/02-dashboard-va-phan-tich.md)

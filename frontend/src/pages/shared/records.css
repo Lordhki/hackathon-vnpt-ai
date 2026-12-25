@@ -14,9 +14,9 @@
 .records-page small { display: block; }
 .records-pagination { flex-wrap: wrap; }
 .records-bars { display: grid; gap: 4px; margin: 12px 0; }
-.records-bars button { display: grid; grid-template-columns: minmax(65px, 1fr) minmax(0, 3fr) 36px; align-items: center; gap: 8px; text-align: left; min-height: 38px; padding: 4px 8px; border-radius: 6px; }
+.records-bars button { display: grid; grid-template-columns: minmax(65px, 1fr) minmax(0, 3fr) minmax(36px, auto); align-items: center; gap: 8px; text-align: left; min-height: 38px; padding: 4px 8px; border-radius: 6px; }
 .records-bars button:hover, .records-bars button[aria-pressed='true'] { background: var(--color-accent); }
-.records-axis { display: flex; justify-content: space-between; margin-left: 25%; padding-right: 42px; font-size: 12px; }
+.records-axis { display: flex; justify-content: space-between; margin-left: 25%; padding-right: 8px; font-size: 12px; }
 .records-readout { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 12px 0; }
 .records-readout dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
 .records-options { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
@@ -30,3 +30,29 @@
   .records-print-table { display: table; }
   .records-print-table tr { break-inside: avoid; }
 }
+
+.price-distribution { margin: 12px 0; }
+.price-distribution ol { list-style: none; margin: 0; padding: 0; }
+.price-distribution li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; margin: 0 0 4px; font-size: 12px; }
+.price-plot { position: relative; margin-inline: 8px; height: 30px; }
+.price-plot::before { content: ""; position: absolute; top: 50%; width: 100%; height: 1px; background: var(--color-border); }
+.price-band { position: absolute; top: 9px; height: 12px; background: var(--color-accent); border-radius: 3px; }
+.price-median { position: absolute; top: 6px; height: 18px; border-left: 1px solid var(--color-muted-foreground); }
+.price-plot :is(a, button) { position: absolute; top: 0; width: 32px; height: 30px; display: grid; place-items: center; transform: translateX(-50%); border-radius: 6px; }
+.price-plot :is(a, button)::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: var(--color-primary); }
+
+.records-columns { display: flex; align-items: end; gap: 8px; max-width: 100%; overflow-x: auto; }
+.records-columns button { flex: 1 0 76px; max-width: 125px; display: flex; flex-direction: column-reverse; text-align: center; }
+.records-columns .procurement-track { width: 100%; min-height: 90px; border-radius: 4px 4px 0 0; display: flex; align-items: end; }
+.records-columns .procurement-track > span { width: 100%; border-radius: 4px 4px 0 0; }
+.records-columns .records-axis { margin: 0; padding: 0; flex-direction: column-reverse; align-self: stretch; justify-content: space-between; }
+
+.auction-price-comparison { display: grid; gap: 8px; margin: 12px 0; max-width: 560px; }
+
+.org-comparison { max-width: 560px; display: grid; gap: 8px; margin: 12px 0; }
+
+.records-bars:not(.records-columns) { grid-template-columns: minmax(65px, 1fr) minmax(0, 3fr) minmax(36px, max-content); }
+.records-bars:not(.records-columns) > button { grid-column: 1 / -1; grid-template-columns: subgrid; }
+.records-bars:not(.records-columns) > .records-axis { grid-column: 2; margin: 0; padding: 0; }
+.price-distribution ol { display: grid; grid-template-columns: max-content minmax(0, 1fr) max-content; }
+.price-distribution li { grid-column: 1 / -1; grid-template-columns: subgrid; }

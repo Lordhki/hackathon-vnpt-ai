@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -16,6 +16,16 @@ type Simulation = { optimal: Selection; baseline: Selection; reasons: Record<str
 const money = (value: number) => new Intl.NumberFormat('vi-VN').format(value) + ' triệu đồng'
 const names = { verified: 'Đủ minh chứng', pending: 'Cần xác minh', rejected: 'Không đáp ứng' }
 
+function ResourceUse({ label, used, limit, format }: {
+  label: string; used: number; limit: number; format: (n: number) => string
+}) {
+  return <div className="resource-use">
+    <div><strong>{label}</strong><span>{format(used)} / {format(limit)}</span></div>
+    <meter min={0} max={limit || 1} value={used} aria-label={label} aria-valuetext={format(used) + ' trên ' + format(limit)} />
+    <small>Còn {format(limit - used)}</small>
+  </div>
+}
+
 export function BidPortfolio() {
   const data = useBidData<Scenario>('workspace')
   if (!data.data) return <Pending {...data} />
@@ -28,11 +38,19 @@ function SimulationForm({ initial }: { initial: Scenario }) {
   const [capital, setCapital] = useState('2000')
   const [result, setResult] = useState<Simulation>()
   const [busy, setBusy] = useState(true)
+  const latest = useRef<{ limits: string; selection: Selection } | undefined>(undefined)
+  const [previous, setPrevious] = useState<Selection>()
+  function applyResult(data: Simulation, h: string, c: string) {
+    const limits = h + '/' + c
+    setPrevious(latest.current?.limits === limits ? latest.current.selection : undefined)
+    latest.current = { limits, selection: data.optimal }
+    setResult(data)
+  }
   const [error, setError] = useState('')
   const run = (h: string, c: string) => api<Simulation>('portfolio', jsonRequest('POST', { hours: Number(h), capital: Number(c) }))
   useEffect(() => {
     let active = true
-    run('280', '2000').then(value => { if (active) setResult(value) },
+    run('280', '2000').then(value => { if (active) applyResult(value, '280', '2000') },
       failure => { if (active) setError(failure.message) }).finally(() => { if (active) setBusy(false) })
     return () => { active = false }
   }, [])
@@ -40,7 +58,7 @@ function SimulationForm({ initial }: { initial: Scenario }) {
     event.preventDefault()
     setBusy(true)
     setError('')
-    try { setResult(await run(hours, capital)) }
+    try { applyResult(await run(hours, capital), hours, capital) }
     catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
   }
@@ -50,12 +68,12 @@ function SimulationForm({ initial }: { initial: Scenario }) {
     setResult(undefined)
     try {
       setScenario(await api<Scenario>('evidence/' + id, jsonRequest('PATCH', { status })))
-      setResult(await run(hours, capital))
+      applyResult(await run(hours, capital), hours, capital)
     } catch (failure) { setError((failure as Error).message) }
     finally { setBusy(false) }
   }
 
-  return <>
+  return <div className="page-density portfolio-page page-side-layout">
     <section className="panel">
       <div className="panel-heading"><h2>Danh mục dự kiến</h2><p>Mô phỏng A–D · Giờ và vốn chuẩn bị dự thầu trong cùng kỳ.</p></div>
       <form className="filters" onSubmit={submit}>
@@ -68,8 +86,17 @@ function SimulationForm({ initial }: { initial: Scenario }) {
       {error && <p className="failure" role="alert">{error}</p>}
       {result && <div className="bid-outcome" role="status">
         <strong>{result.optimal.ids.join(' + ') || 'Tập rỗng khả thi'}</strong>
-        <span>{result.optimal.hours}/{hours} giờ · {money(result.optimal.capital)} / {money(Number(capital))}</span>
-        <span>Tổng giá trị cơ hội {money(result.optimal.value)}</span>
+        <span>Tổng giá trị các gói được chọn {money(result.optimal.value)}</span>
+        <div className="resource-grid">
+          <ResourceUse label="Giờ chuẩn bị" used={result.optimal.hours} limit={Number(hours)} format={n => n + ' giờ'} />
+          <ResourceUse label="Vốn chuẩn bị" used={result.optimal.capital} limit={Number(capital)} format={money} />
+        </div>
+        {previous && previous.ids.join() !== result.optimal.ids.join() && <p>
+          So với lần chạy trước cùng giới hạn: {previous.ids.join(' + ') || 'Tập rỗng'} → {result.optimal.ids.join(' + ') || 'Tập rỗng'}.
+          {' '}Thêm {result.optimal.ids.filter(id => !previous.ids.includes(id)).join(', ') || '—'}
+          {' '}· Bớt {previous.ids.filter(id => !result.optimal.ids.includes(id)).join(', ') || '—'}
+          {' '}· Chênh lệch giá trị {money(result.optimal.value - previous.value)}.
+        </p>}
       </div>}
       {busy && <p role="status">Đang tính danh mục…</p>}
       {result && <>
@@ -81,7 +108,7 @@ function SimulationForm({ initial }: { initial: Scenario }) {
               <tr><th scope="row">Gói được chọn</th><td>{result.optimal.ids.join(' + ') || 'Tập rỗng'}</td><td>{result.baseline.ids.join(' + ') || 'Tập rỗng'}</td></tr>
               <tr><th scope="row">Giờ sử dụng</th><td>{result.optimal.hours} giờ</td><td>{result.baseline.hours} giờ</td></tr>
               <tr><th scope="row">Vốn sử dụng</th><td>{money(result.optimal.capital)}</td><td>{money(result.baseline.capital)}</td></tr>
-              <tr><th scope="row">Giá trị cơ hội</th><td>{money(result.optimal.value)}</td><td>{money(result.baseline.value)}</td></tr>
+              <tr><th scope="row">Tổng giá trị các gói được chọn</th><td>{money(result.optimal.value)}</td><td>{money(result.baseline.value)}</td></tr>
             </tbody>
           </table>
         </div>
@@ -100,5 +127,5 @@ function SimulationForm({ initial }: { initial: Scenario }) {
           {Object.entries(names).map(([value, label]) => <option value={value} key={value}>{label}</option>)}
         </select></label>)}</div>
     </section>
-  </>
+  </div>
 }

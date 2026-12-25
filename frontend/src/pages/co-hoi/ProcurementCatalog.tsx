@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowLeft, ArrowUpRight, Download, FileText, Search } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Download, FileText, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { MouseEvent, ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
@@ -8,7 +8,7 @@ import { documentKeys, DocumentCoverage, SectorRanking } from './ProcurementOver
 import type { DocumentFacets, DocumentGroup, ProcurementSummary, SectorCount } from './ProcurementOverview'
 import { NoticeAward, NoticeFactsPanel, NoticeTimeline } from './ProcurementNoticeInfo'
 import type { NoticeInsights } from './ProcurementNoticeInfo'
-import { count, formatDate, formatPrice, formatTime } from '@/procurementFormat'
+import { count, formatCompactVnd, formatDate, formatPrice, formatTime } from '@/procurementFormat'
 import { caseUrl, noticeUrl, routeParts } from '@/routes'
 
 const savedQuery = '?saved_only=true'
@@ -203,12 +203,16 @@ function NoticeSpace({ code, version, back }: { code: string; version: string; b
     documents?.focus({ preventScroll: true })
     documents?.scrollIntoView()
   }
-  return <>
+  return <div className="page-density notice-detail-page">
     <Button variant="ghost" onClick={back}><ArrowLeft size={17} /> Về danh sách</Button>
     {!notice ? <LoadState {...detail} /> : <>
       <section className="procurement-hero notice-hero">
         <div><span className="notice-reference">{notice.code} · {notice.sector} · {notice.version === 'unknown' ? 'Phiên bản chưa xác minh' : `Phiên bản ${notice.version}`}</span>
           <h2 ref={heading} tabIndex={-1}>{notice.name}</h2>
+          <dl className="notice-key-figures">
+            <div><dt>Giá gói thầu</dt><dd title={priceLabel(notice)}>{formatCompactVnd(notice.price, notice.price_unit)}</dd></div>
+            <div><dt>Hạn đóng (giờ VN)</dt><dd>{notice.closes_at ? formatTime(notice.closes_at) : 'Chưa có dữ liệu'}</dd></div>
+          </dl>
           <p>{[notice.procuring_entity, notice.province].filter(Boolean).join(' · ') || 'Chưa có tên bên mời thầu và địa bàn trong bản thu thập.'}</p>
         </div>
         <div className="actions notice-hero-actions">
@@ -223,7 +227,7 @@ function NoticeSpace({ code, version, back }: { code: string; version: string; b
           <NoticeFactsPanel notice={notice} price={priceLabel(notice)}>
             {notice.plan_no && <RelatedPlan plan={notice.plan_no} code={code} version={version} />}
           </NoticeFactsPanel>
-          <NoticeTimeline notice={notice} />
+          <NoticeTimeline notice={notice} officialUrl={notice.official_url} versions={notice.saved_versions} code={notice.code} />
           <div className="records-actions">
             {notice.plan_no && <a className="row-link" href={'/ho-so-lien-quan?' + new URLSearchParams({ plan: notice.plan_no })}>Mở hồ sơ cùng kế hoạch</a>}
             {notice.has_award === 1 && <a className="row-link" href={'/phan-tich/gia-tham-chieu?' + new URLSearchParams({ code: notice.code, sector: notice.sector })}>Đối chiếu giá tham chiếu</a>}
@@ -251,10 +255,11 @@ function NoticeSpace({ code, version, back }: { code: string; version: string; b
       </div>
       <p className="notice-collected">Bản dữ liệu lưu lúc {formatTime(`${notice.collected_at.replace(' ', 'T')}Z`)} (giờ Việt Nam)</p>
     </>}
-  </>
+  </div>
 }
 
 export function ProcurementCatalog() {
+  const [overviewOpen, setOverviewOpen] = useState(false)
   const [params, setParams] = useState(locationParams)
   const [, code, version] = routeParts()
   const offset = Math.min(100000, Math.max(0, parseInt(params.get('offset') ?? '0', 10) || 0))
@@ -268,6 +273,7 @@ export function ProcurementCatalog() {
   }))
   const filters: Filters = { open: params.get('open') === 'true', query: params.get('q') ?? '', sector: params.get('linh-vuc') ?? '', mode: mode === 'online' || mode === 'offline' ? mode : '', sort, documents, advanced }
   const sectorSelect = useRef<HTMLSelectElement>(null)
+  const advancedDetails = useRef<HTMLDetailsElement>(null)
   const documentsSelect = useRef<HTMLSelectElement>(null)
   const apiParams = new URLSearchParams(filters.advanced)
   apiParams.set('q', filters.query)
@@ -326,22 +332,12 @@ export function ProcurementCatalog() {
 
   const isFiltered = Boolean(filters.open || filters.query || filters.sector || filters.mode || filters.documents || filters.advanced.size)
   const sectors = listing.data?.sector_facets ?? listing.data?.summary?.by_sector ?? []
-  return <>
+  return <div className="page-density notice-list-page">
 
     <section className="panel procurement-filters" aria-label="Bộ lọc cơ hội">
-      <div className="records-actions">
-        <a className="row-link" href={'/theo-doi?' + new URLSearchParams({ q: filters.query, province: filters.advanced.get('province') ?? '' })}>Lưu tìm kiếm để theo dõi</a>
-        <a className="row-link" href="/ho-so-lien-quan?mode=award">Kết quả đấu thầu</a>
-      </div>
       <div className="filters procurement-primary-filters">
         <label className="filter-field filter-search">Tìm theo tên hoặc mã thông báo
           <span className="search"><Search size={17} aria-hidden="true" /><Input type="search" maxLength={200} value={filters.query} onChange={event => applyFilters({ ...filters, query: event.target.value })} /></span>
-        </label>
-        <label className="filter-field">Lĩnh vực
-          <select ref={sectorSelect} value={filters.sector} onChange={event => applyFilters({ ...filters, sector: event.target.value })}>
-            <option value="">Mọi lĩnh vực</option>{sectors.map(({ sector }) => <option key={sector}>{sector}</option>)}
-            {filters.sector && !sectors.some(({ sector }) => sector === filters.sector) && <option>{filters.sector}</option>}
-          </select>
         </label>
         <label className="filter-field">Hạn nộp
           <select value={filters.open ? 'open' : ''} onChange={event => applyFilters({ ...filters, open: event.target.value === 'open' })}>
@@ -351,28 +347,35 @@ export function ProcurementCatalog() {
         <label className="filter-field">Tài liệu
           <select ref={documentsSelect} value={filters.documents} onChange={event => applyFilters({ ...filters, documents: documentKeys.find(key => key === event.target.value) ?? '' })}>
             <option value="">Mọi bản lưu</option>
-            <option value="text">Có trích đoạn</option>
-            <option value="files">Chỉ có tệp</option>
+            <option value="text">Có trích đoạn{listing.data?.document_facets && ` (${count(listing.data.document_facets.text)})`}</option>
+            <option value="files">Chỉ có tệp{listing.data?.document_facets && ` (${count(listing.data.document_facets.files)})`}</option>
           </select>
         </label>
         {isFiltered && <Button variant="outline" onClick={() => {
-          sectorSelect.current?.focus()
+          documentsSelect.current?.focus()
           applyFilters({ ...filters, open: false, query: '', sector: '', mode: '', documents: '', advanced: new URLSearchParams() })
         }}>Xóa bộ lọc</Button>}
       </div>
-      <details className="procurement-advanced">
-        <summary className="row-link">Lọc thêm{advanced.size > 0 && ` (${advanced.size})`}</summary>
+      <details className="procurement-advanced" ref={advancedDetails}>
+        <summary className="row-link">Lọc thêm{filters.sector ? ` · ${filters.sector}` : ''}{advanced.size > 0 && ` (${advanced.size})`}</summary>
         <div className="filters procurement-secondary-filters">
-        <label className="filter-field">Tham dự
-          <select disabled={Boolean(listing.data && !listing.data.summary)} value={filters.mode} onChange={event => applyFilters({ ...filters, mode: event.target.value })}>
-            <option value="">Mọi phương thức</option><option value="online">Qua mạng</option><option value="offline">Không qua mạng</option>
-          </select>
-        </label>
-        <label className="filter-field">Sắp xếp danh sách
-          <select value={filters.sort} onChange={event => applyFilters({ ...filters, sort: event.target.value })}>
-            <option value="">Ngày đăng mới nhất</option><option value="closing">Hạn đóng tăng dần</option><option value="fit" disabled={!listing.data?.has_fit_profile && sort !== 'fit'}>Phù hợp hồ sơ</option>
-          </select>
-        </label>
+          <label className="filter-field">Lĩnh vực
+            <select ref={sectorSelect} value={filters.sector} onChange={event => applyFilters({ ...filters, sector: event.target.value })}>
+              <option value="">Mọi lĩnh vực</option>{sectors.map(({ sector }) => <option key={sector}>{sector}</option>)}
+              {filters.sector && !sectors.some(({ sector }) => sector === filters.sector) && <option>{filters.sector}</option>}
+            </select>
+          </label>
+
+          <label className="filter-field">Tham dự
+            <select disabled={Boolean(listing.data && !listing.data.summary)} value={filters.mode} onChange={event => applyFilters({ ...filters, mode: event.target.value })}>
+              <option value="">Mọi phương thức</option><option value="online">Qua mạng</option><option value="offline">Không qua mạng</option>
+            </select>
+          </label>
+          <label className="filter-field">Sắp xếp danh sách
+            <select value={filters.sort} onChange={event => applyFilters({ ...filters, sort: event.target.value })}>
+              <option value="">Ngày đăng mới nhất</option><option value="closing">Hạn đóng tăng dần</option><option value="fit" disabled={!listing.data?.has_fit_profile && sort !== 'fit'}>Phù hợp hồ sơ</option>
+            </select>
+          </label>
         </div>
         <form className="filters" key={advanced.toString()} onSubmit={event => {
           event.preventDefault()
@@ -395,21 +398,22 @@ export function ProcurementCatalog() {
       {advanced.size > 0 && <p className="empty procurement-advanced-active">
         {advancedKeys.filter(key => advanced.has(key)).map(key => `${advancedLabels[key]} ${advanced.get(key)}`).join(' · ')}
       </p>}
-      <a className="row-link catalog-skip" href="#danh-sach" onClick={() => {
-        document.getElementById('danh-sach')?.focus({ preventScroll: true })
-      }}>Đến danh sách <ArrowDown size={15} aria-hidden="true" /></a>
     </section>
     {!listing.data ? <LoadState {...listing} /> : <>
-      {(sectors.length > 0 || listing.data.document_facets) && <section className="catalog-visuals" aria-label="Tổng quan theo bộ lọc">
-        <SectorRanking sectors={sectors} active={filters.sector} select={sector => {
-          applyFilters({ ...filters, sector })
-          sectorSelect.current?.focus({ preventScroll: true })
-        }} />
-        {listing.data.document_facets && <DocumentCoverage facets={listing.data.document_facets} active={filters.documents} select={documents => {
-          applyFilters({ ...filters, documents })
-          documentsSelect.current?.focus({ preventScroll: true })
-        }} />}
-      </section>}
+      {(sectors.length > 0 || listing.data.document_facets) && <details className="panel catalog-overview" open={overviewOpen} onToggle={event => setOverviewOpen(event.currentTarget.open)}>
+        <summary className="row-link">Tổng quan theo bộ lọc</summary>
+        <section className="catalog-visuals" aria-label="Tổng quan theo bộ lọc">
+          <SectorRanking sectors={sectors} active={filters.sector} select={sector => {
+            applyFilters({ ...filters, sector })
+            if (advancedDetails.current) advancedDetails.current.open = true
+            sectorSelect.current?.focus({ preventScroll: true })
+          }} />
+          {listing.data.document_facets && <DocumentCoverage facets={listing.data.document_facets} active={filters.documents} select={documents => {
+            applyFilters({ ...filters, documents })
+            documentsSelect.current?.focus({ preventScroll: true })
+          }} />}
+        </section>
+      </details>}
       <section className="panel procurement-catalog" id="danh-sach" tabIndex={-1} aria-labelledby="notice-list-title">
         <div className="panel-heading"><h2 id="notice-list-title">Danh sách thông báo</h2>
           <p className="result-count" role="status">{count(listing.data.total)} mã thông báo có bản lưu{listing.data.items.length > 0
@@ -418,7 +422,7 @@ export function ProcurementCatalog() {
             {listing.data.as_of && ` · Bản lưu gần nhất ${formatTime(listing.data.as_of.replace(' ', 'T') + 'Z')}`}</p>}
         </div>
         {listing.data.items.length ? <div className="table-wrap opportunity-table procurement-table">
-          <table><thead><tr><th scope="col">Gói thầu</th><th scope="col">Lĩnh vực</th><th scope="col" aria-sort={sort === 'closing' ? 'ascending' : undefined}>Hạn đóng (giờ VN)</th><th scope="col" className="notice-price">Giá gói thầu</th><th scope="col">Tài liệu</th><th scope="col" aria-sort={sort ? undefined : 'descending'}>Ngày đăng</th></tr></thead><tbody>
+          <table><thead><tr><th scope="col">Gói thầu</th><th scope="col" aria-sort={sort === 'closing' ? 'ascending' : undefined}>Hạn đóng (giờ VN)</th><th scope="col" className="notice-price">Giá gói thầu</th><th scope="col">Tài liệu</th><th scope="col">Lĩnh vực</th><th scope="col" aria-sort={sort ? undefined : 'descending'}>Ngày đăng</th></tr></thead><tbody>
             {listing.data.items.map(notice => {
               const href = url(params, noticeUrl(notice.code, notice.version))
               return <tr key={notice.code + '/' + notice.version}>
@@ -426,10 +430,10 @@ export function ProcurementCatalog() {
                   <small>{[notice.code, notice.version === 'unknown' ? 'Chưa rõ phiên bản' : `Bản lưu ${notice.version}`, notice.procuring_entity, notice.province].filter(Boolean).join(' · ')}</small>
                   {notice.fit_reasons?.length ? <small className="fit-reason">{notice.fit_reasons.join(' · ')}</small> : null}
                 </th>
-                <td><span className="mobile-data-label" aria-hidden="true">Lĩnh vực</span>{notice.sector}</td>
                 <td><span className="mobile-data-label" aria-hidden="true">Hạn đóng (giờ VN)</span><span className="notice-deadline">{notice.closes_at ? formatTime(notice.closes_at) : 'Chưa có dữ liệu'}</span></td>
                 <td className="notice-price"><span className="mobile-data-label" aria-hidden="true">Giá gói thầu</span>{priceLabel(notice)}</td>
                 <td><span className="mobile-data-label" aria-hidden="true">Tài liệu</span><span className="document-state" data-readable={notice.sections_saved > 0}>{documentLabel(notice)}</span></td>
+                <td><span className="mobile-data-label" aria-hidden="true">Lĩnh vực</span>{notice.sector}</td>
                 <td><span className="mobile-data-label" aria-hidden="true">Ngày đăng</span><time dateTime={notice.published_on.slice(0, 10)}>{formatDate(notice.published_on)}</time></td>
               </tr>
             })}
@@ -440,7 +444,10 @@ export function ProcurementCatalog() {
           <Button variant="outline" disabled={offset + limit >= listing.data.total || offset + limit > 100000} onClick={() => applyFilters(filters, offset + limit)}>Trang sau</Button>
         </div>}
       </section>
-
+      <div className="records-actions">
+        <a className="row-link" href={'/theo-doi?' + new URLSearchParams({ q: filters.query, province: filters.advanced.get('province') ?? '' })}>Lưu tìm kiếm để theo dõi</a>
+        <a className="row-link" href="/ho-so-lien-quan?mode=award">Kết quả đấu thầu</a>
+      </div>
     </>}
-  </>
+  </div>
 }

@@ -8,7 +8,7 @@
 .procurement-workspace { gap: 16px; }
 .procurement-workspace .row-link { color: var(--procurement-accent); }
 .procurement-workspace .panel { border-radius: 12px; }
-.procurement-workspace > .procurement-hero {
+.procurement-workspace > .procurement-hero, .notice-detail-page > .notice-hero {
   display: flex;
   align-items: end;
   justify-content: space-between;
@@ -54,7 +54,7 @@
 .procurement-filters .filter-field select { min-width: 122px; }
 .procurement-filters .filters > .filter-field { min-width: 0; }
 .procurement-filters .procurement-primary-filters {
-  display: grid; grid-template-columns: minmax(200px, 2fr) repeat(3, minmax(120px, 1fr)); align-items: end;
+  display: grid; grid-template-columns: minmax(200px, 2fr) repeat(2, minmax(120px, 1fr)); align-items: end;
 }
 .procurement-primary-filters select { width: 100%; }
 .procurement-filters .procurement-secondary-filters { margin-top: 12px; }
@@ -63,10 +63,14 @@
   .procurement-primary-filters .filter-search { grid-column: 1 / -1; }
   .procurement-filters .procurement-primary-filters select { min-width: 0; text-overflow: ellipsis; }
 }
-.procurement-workspace .notice-hero { align-items: start; flex-direction: column; gap: 16px; }
+.procurement-workspace .notice-detail-page > .notice-hero { align-items: start; flex-direction: column; gap: 12px; padding: 20px; }
 .procurement-workspace .notice-hero h2 { max-width: 65ch; font-size: clamp(20px, 2.3vw, 31px); }
 .procurement-table .fit-reason { color: var(--success); margin-top: 3px; }
-.catalog-skip { display: flex; width: fit-content; margin: 10px 0 0 auto; align-items: center; gap: 6px; }
+.catalog-overview > summary { width: fit-content; }
+.catalog-overview[open] > summary { margin-bottom: 12px; }
+.notice-key-figures { display: flex; flex-wrap: wrap; gap: 10px 24px; margin: 10px 0; }
+.notice-key-figures dd { margin: 0; font-weight: 600; font-size: 17px; font-variant-numeric: tabular-nums; }
+.notice-key-figures dt { font-size: 12px; }
 .catalog-visuals, .notice-dashboard {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

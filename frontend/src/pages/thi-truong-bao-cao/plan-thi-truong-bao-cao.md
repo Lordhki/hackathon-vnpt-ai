@@ -50,3 +50,20 @@ Báo cáo    [Theo tổ chức | Theo tập dữ liệu]
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/phan-tich/thi-truong`. Kỳ tháng/quý, loại hình và các bộ lọc đọc từ kho có bản lưu. Thanh kỳ lọc đúng bảng, xem trước, xuất CSV và in PDF từ cùng tập. Giữ snapshot lâu dài, xuất XLSX và phân quyền cần phần máy chủ.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Trưởng nhóm kinh doanh** cần biết cơ hội mua sắm đang dịch chuyển theo ngành, địa bàn và kỳ ra sao để chọn phạm vi theo dõi.
+
+- **Bố cục.** Đưa kỳ, ngành, địa bàn và phạm vi dữ liệu lên đầu. Dành vùng lớn nhất cho một chỉ số chính; bên dưới là cơ cấu và bảng nguồn. Snapshot đã kiểm chỉ có 21 mã đăng trong 24–25/12/2026, thuộc một tháng. Với dữ liệu đó, đề xuất tóm tắt số mã và ngày đăng, kèm thanh cơ cấu lĩnh vực có thể lọc bảng.
+- **Biểu đồ khi có lịch sử.** Dùng đường gấp khúc cho diễn biến số mã theo tháng/quý khi có từ bốn kỳ quan sát so sánh được. Dùng cột gốc 0 để đọc quy mô từng kỳ, hoặc chuyển giữa cột và đường bằng cùng chỉ số. Tách số gói, tổng giá gói và tổng giá trúng thành biểu đồ hoặc chế độ riêng. Bấm điểm/kỳ để lọc bảng; khi có đủ dữ liệu vùng và ngành, thử ma trận ngành × kỳ hoặc thanh xếp hạng địa bàn.
+- **Mở rộng vĩ mô.** Thử vùng tham chiếu trong trang này cho CPI, chỉ số sản xuất hoặc chỉ số giá hàng hóa khi đã chọn nguồn, tần suất, năm gốc và chính sách hiệu chỉnh. Mỗi chuỗi có biểu đồ riêng hoặc xếp thẳng hàng theo kỳ với số gói. Ghi rõ mức chỉ số, thay đổi theo tháng hoặc cùng kỳ. Nếu dùng chung gốc 100 để so diễn biến, ghi kỳ gốc và cho xem giá trị gốc. Các chuỗi dùng để đọc bối cảnh; kết luận về tác động cần phân tích riêng.
+- **Nghiệm thu.** Thử dữ liệu một kỳ, kỳ thiếu, kỳ có 0 xác nhận và kỳ đang mở. Chọn kỳ rồi đối chiếu KPI, bảng, CSV và bản xem trước. Thử hai chỉ số có độ phủ giá khác nhau và kiểm mỗi biểu đồ hiển thị đúng số mẫu.
+
+### Đã triển khai sau review
+
+Với snapshot một kỳ, màn dùng số mã, ngày đăng và cơ cấu lĩnh vực. Khi có nhiều kỳ quan sát dùng cột gốc 0, ghi rõ kỳ vắng bản ghi chưa xác định độ phủ. Chọn kỳ hoặc lĩnh vực cập nhật KPI, bảng, xem trước và CSV. Đường xu hướng nhiều kỳ và khu vĩ mô chờ chuỗi có độ phủ kiểm được.
+
+### Chữ và mật độ theo phản hồi của Khoa
+
+Trang dùng hết chiều rộng nội dung có sẵn. Ở màn rộng, cơ cấu và bảng nguồn đặt cạnh nhau, bảng có phần rộng hơn. Ở màn hẹp, xếp dọc và gom bộ lọc theo hai cột. Tiêu đề khối 21 px, chữ bảng 15 px và ô nhập 16 px. Tách ngày và giá sang các cột giữ số nguyên dòng ở desktop. Các quy tắc chỉ áp dụng cho trang Thị trường và báo cáo.

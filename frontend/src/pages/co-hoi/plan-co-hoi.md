@@ -81,3 +81,20 @@ Plan và mã riêng của Cơ hội nằm cùng thư mục này. Shell, tuyến,
 Mở nhóm thông báo cùng KHLCNT từ Chi tiết. Hiện mã/bản đang xem và mở đúng bản của thông báo khác. Phép thử dùng cùng một mã KHLCNT có hai thông báo, kiểm nhãn **Đang xem** và lối về danh sách đã lọc kế hoạch.
 
 Cơ hội có lối lưu tìm kiếm vào Theo dõi và mở Kết quả đấu thầu. Chi tiết có lối mở trang Hồ sơ liên quan, tra tổ chức theo mã/vai trò và Giá tham chiếu theo mã gói hiện tại.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Chuyên viên sàng lọc gói** cần thấy gói nào còn thời gian chuẩn bị và có hồ sơ để rà. Vòng kiểm Playwright thấy dòng gói đầu tiên ở 781 px trên desktop và đầu danh sách ở 979 px trên mobile.
+
+- **Cơ hội.** Gom ô tìm tên/mã, **Còn hạn** và **Có trích đoạn** thành hàng lọc chính. Đưa bảng lên ngay sau bộ lọc, đặt tên gói, hạn đóng và giá gói ở vị trí dễ quét. Giữ bộ lọc nâng cao trong vùng mở rộng. Chuyển hai biểu đồ tổng quan sang khối có thể mở; dùng số đếm ngay trên lựa chọn tài liệu. Thanh lĩnh vực vẫn bấm được để lọc bảng và giữ phạm vi đếm đã ghi trong plan.
+- **Biểu đồ thêm khi có tác dụng.** Thử cột số gói còn hạn theo nhóm **0–3 ngày**, **4–7 ngày**, **trên 7 ngày**, tính theo giờ Việt Nam và chỉ dùng hồ sơ có hạn xác định. Bấm cột để lọc danh sách. Hiện số hồ sơ thiếu hạn riêng.
+- **Chi tiết thông báo.** Với `IB2600636833/01`, đưa **3,13 tỷ ₫**, **09:00 04/01/2027**, **bản 01** và nút **Đưa vào rà soát** lên dưới tên gói. Đặt timeline đăng, đóng, mở và đổi bản gần cụm này. Mỗi mốc mở được chứng cứ khi có. Số tiền chính xác vẫn hiện ở thông tin gói.
+- **Nghiệm thu.** Ở 390 px thấy ít nhất một gói trên màn đầu của danh sách mặc định. Trên snapshot đã review, chọn **Có trích đoạn** lọc từ 21 còn 3 mã. Mở một mã từ bảng, kiểm đúng bản và thử quay lại phục hồi bộ lọc.
+
+### Đã triển khai sau review
+
+Ô tìm, hạn và tài liệu ở hàng chính. Lĩnh vực và các tiêu chí còn lại trong Lọc thêm. Tổng quan mặc định gập và vẫn lọc bảng qua biểu đồ. Chi tiết đưa giá gọn và hạn lên đầu, giữ giá đầy đủ và liên kết các bản lưu khi có lịch sử. Chrome trên snapshot thật đo dòng đầu ở 515/545/513 px tương ứng 1440/768/390 px. Lọc trích đoạn từ 21 còn 3 mã. Cột nhóm hạn cần phép đếm theo toàn tập sau lọc và ca đối chiếu trước khi bật.
+
+### Mật độ và cỡ chữ
+
+Danh sách và chi tiết dùng hết chiều rộng nội dung. Tăng chữ bảng, nhãn lọc và số hạn/giá. Hai cột chi tiết giữ logic đọc tài liệu hiện có. Khung kết quả xếp dọc khi hẹp.

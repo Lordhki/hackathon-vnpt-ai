@@ -42,3 +42,19 @@ Y tế › Hoạt chất › [Tên hoạt chất]
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/y-te`. Chế độ xem thử mở bằng nút riêng, tra tên/hoạt chất, khóa quy cách và đơn vị, xem dòng nguồn mô phỏng, trung vị/dải P10–P90 khi đủ mẫu, phân bố nhà thầu và cơ sở mua. Có lối sang Dự toán. Cần nguồn dòng quyết định và quy cách xác minh trước khi dùng dữ liệu thật.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Chuyên viên mua sắm y tế** cần đối chiếu giá của đúng hoạt chất và quy cách, theo cùng đơn vị.
+
+- **Bố cục.** Sau khi bật xem thử, dẫn vào một hoạt chất và quy cách đã chọn sẵn trong dữ liệu mô phỏng. Đặt số dòng, dải và trung vị của nhóm ngay cạnh khóa so sánh. Dòng bên dưới mở nguồn và quy cách gốc.
+- **Biểu đồ.** Dùng chấm giá kèm dải P10–P90 cho nhóm đủ mẫu, thanh ngang theo cơ sở mua hoặc nhà thầu. Khi có nguồn theo dòng đủ nhiều kỳ, thử đường trung vị đơn giá và dải giá theo kỳ cho đúng hoạt chất, hàm lượng, dạng bào chế, đường dùng, đóng gói và đơn vị so sánh.
+- **Nghiệm thu.** Đổi hàm lượng hoặc đóng gói làm đổi đúng tập mẫu. Giữ nhãn mô phỏng trên biểu đồ, bảng và dữ liệu chuyển sang Dự toán trong chế độ xem thử.
+
+### Đã triển khai sau review
+
+Xem thử mặc định chọn một quy cách. Dải P10–P90 và điểm giá mở đúng dòng khi đủ mẫu, thanh nhà thầu/cơ sở mua lọc tập hiện hành. Ghi dữ liệu mô phỏng trên bảng và giữ dấu nguồn mô phỏng khi chuyển sang Dự toán. Chuỗi trung vị chờ dữ liệu theo dòng đủ nhiều kỳ.
+
+### Mật độ và cỡ chữ
+
+Tập quy cách và chi tiết nhóm đang xem nằm cạnh nhau khi đủ rộng. Trước khi bật mô phỏng, hiện trạng thái và thao tác để mở. Khung kết quả xếp dọc khi hẹp.

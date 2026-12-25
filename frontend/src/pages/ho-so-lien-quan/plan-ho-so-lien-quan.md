@@ -41,3 +41,19 @@ Vùng **Thông báo cùng kế hoạch** xem trước tối đa năm thông báo
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/ho-so-lien-quan`. Mở kế hoạch đã liên kết, mốc mở thầu có nguồn và kết quả từ kho bản lưu. Mỗi dòng mở đúng mã/bản. Sơ tuyển, dự án độc lập, gói trước TBMT và lượt dự/giá dự cần nguồn chuyên biệt.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Chuyên viên kiểm lịch sử** cần biết gói đang ở mốc nào và có thể mở hồ sơ nào để đối chiếu.
+
+- **Bố cục.** Giữ danh sách tra cứu theo loại. Khi chọn một gói, thêm timeline **Kế hoạch → Thông báo → Mở thầu → Kết quả**, ghi thời điểm, mã/bản và nguồn. Mốc thiếu ghi **Chưa có bản lưu**, tách với kết quả có nguồn và trạng thái đã xác minh.
+- **Biểu đồ thêm khi đủ dữ liệu.** Với một nhóm gói xuất phát từ cùng tập kế hoạch, thử thanh số gói đã ghi nhận từng mốc. Giữ mẫu số là số gói duy nhất trong nhóm và ghi độ phủ nguồn. Mỗi thanh mở danh sách làm căn cứ.
+- **Nghiệm thu.** Với một KHLCNT có hai thông báo, mở đúng mã/bản và kiểm mốc thiếu sau khi đổi gói. Từ biểu đồ, đối chiếu số mã duy nhất với danh sách nguồn.
+
+### Đã triển khai sau review
+
+Mỗi thông báo có lối xem timeline nội tuyến theo đúng mã/bản. Mỗi mốc có bản ghi mở được hoặc hiện Chưa có bản lưu. Biểu đồ tiến độ theo kế hoạch chờ tập gói đầy đủ từ nguồn KHLCNT.
+
+### Mật độ và cỡ chữ
+
+Loại hồ sơ và mã kế hoạch nằm cùng hàng khi đủ chỗ. Bảng và timeline dùng toàn chiều rộng, với chữ bảng 15 px. Khung kết quả xếp dọc khi hẹp.

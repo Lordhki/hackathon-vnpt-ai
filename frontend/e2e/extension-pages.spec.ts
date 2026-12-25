@@ -40,6 +40,12 @@ test('Mở đủ tám tuyến và kiểm bố cục tại ba kích thước, hai
     const loading = page.getByText('Đang tải dữ liệu…', { exact: true })
     await expect(loading).toHaveCount(0)
     await expect(page.getByRole('alert')).toHaveCount(0)
+    if (!path.startsWith('/phan-tich/thi-truong')) {
+      await page.setViewportSize({ width: 1850, height: 960 })
+      const content = page.locator('.page-density')
+      await expect(content).toHaveCSS('font-size', '16px')
+      expect((await content.boundingBox())!.width).toBeGreaterThan(1450)
+    }
     for (const width of [1440, 768, 390]) {
       await page.setViewportSize({ width, height: 900 })
       for (const theme of ['light', 'dark']) {
@@ -109,11 +115,12 @@ test('Xem thử chuyên ngành tách đúng quy cách và dự toán kiểm đơ
   await page.getByRole('button', { name: 'Xem thử với dữ liệu mô phỏng' }).click()
   await page.getByRole('combobox', { name: 'Nguồn', exact: true }).selectOption('Thi hành án')
   await page.getByRole('button', { name: 'Lô ô tô bàn giao thi hành án' }).click()
+  await page.getByText('Lịch sử đổi lịch', {exact: true}).click()
   await expect(page.getByText('Hạn cũ 10/01/2027.', { exact: false })).toBeVisible()
   await page.goto('/y-te')
   await page.getByRole('button', { name: 'Xem thử với dữ liệu mô phỏng' }).click()
   await page.getByRole('button', { name: /500 mg/ }).click()
-  await page.getByRole('button', { name: /YT-01 ·/ }).click()
+  await page.getByRole('button', { name: /Mở dòng mô phỏng YT-01/ }).click()
   await page.getByRole('link', { name: 'Mở quy cách trong Dự toán' }).click()
   await expect(page.getByRole('textbox', { name: 'Đơn vị tính' })).toHaveValue('Viên')
   await page.getByRole('spinbutton', { name: 'Số lượng' }).fill('20')
@@ -127,4 +134,62 @@ test('Xem thử chuyên ngành tách đúng quy cách và dự toán kiểm đơ
   await page.getByRole('textbox', { name: 'Đơn vị của mẫu' }).fill('Viên')
   await page.getByRole('button', { name: 'Duyệt giá' }).click()
   await expect(page.getByRole('status')).toContainText('14.000')
+})
+
+test('Thị trường một kỳ dùng cơ cấu và lọc đúng bảng', async ({ page }) => {
+  const items = [first, { ...second, published_on: '2026-11-15', sector: 'Xây lắp' }]
+  await page.route('**/api/procurement/notices?*', route => route.fulfill({
+    json: { items, total: 2, as_of: first.collected_at },
+  }))
+  await page.goto('/phan-tich/thi-truong')
+  await expect(page.getByRole('group', { name: 'Lọc bảng theo kỳ đăng' })).toHaveCount(0)
+  await page.getByRole('group', { name: 'Lọc bảng theo lĩnh vực' }).getByRole('button', { name: /Xây lắp/ }).click()
+  const table = page.getByRole('table', { name: 'Thông báo trong kỳ' })
+  await expect(table.getByRole('link', { name: second.name })).toBeVisible()
+  await expect(table.getByRole('link', { name: first.name })).toHaveCount(0)
+  await expect(table.locator('tbody td').first()).toHaveCSS('font-size', '15px')
+  const chart = page.locator('.market-breakdown')
+  const results = page.locator('.market-list')
+  const desktopChart = (await chart.boundingBox())!
+  const desktopResults = (await results.boundingBox())!
+  expect(desktopResults.x).toBeGreaterThan(desktopChart.x + desktopChart.width)
+  expect(desktopResults.y).toBeCloseTo(desktopChart.y, 0)
+  await page.setViewportSize({ width: 390, height: 850 })
+  const mobileChart = (await chart.boundingBox())!
+  const mobileResults = (await results.boundingBox())!
+  expect(mobileResults.y).toBeGreaterThan(mobileChart.y + mobileChart.height)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+})
+
+test('Giá tham chiếu chỉ mở dải P10–P90 khi chọn đủ 5 dòng', async ({ page }) => {
+  const items = Array.from({ length: 6 }, (_, index) => ({
+    ...first, code: 'IB260000000' + (index + 1), award_price: (index + 1) * 1000000,
+  }))
+  await page.route('**/api/procurement/notices?*', route => route.fulfill({ json: { items, total: items.length, as_of: first.collected_at } }))
+  await page.route('**/api/procurement/notices/*/*?*', route => {
+    const code = new URL(route.request().url()).pathname.split('/')[4]
+    return route.fulfill({ json: items.find(item => item.code === code)! })
+  })
+  await page.goto('/phan-tich/gia-tham-chieu?code=' + items[5].code)
+  const table = page.getByRole('table', { name: 'Giá trúng theo bản lưu' })
+  const plot = page.locator('.price-distribution')
+  await expect(table.getByRole('checkbox')).toHaveCount(5)
+  await expect(plot).toHaveCount(0)
+  for (let i = 0; i < 4; i++) await table.getByRole('checkbox').nth(i).check()
+  await expect(plot).toHaveCount(0)
+  await table.getByRole('checkbox').nth(4).check()
+  await expect(plot).toContainText('1.400.000 ₫')
+  await expect(plot).toContainText('3.000.000 ₫')
+  await expect(plot).toContainText('4.600.000 ₫')
+  await expect(plot.getByRole('link').first()).toHaveAttribute('href', '/co-hoi/' + items[0].code + '/01#tai-lieu')
+})
+
+test('Sidebar chuyên ngành giữ nhóm tĩnh và chọn đúng tuyến', async ({ page }) => {
+  await saved(page)
+  await page.goto('/co-hoi')
+  const group = page.getByRole('group', { name: 'Chuyên ngành và công cụ' })
+  await expect(group.getByRole('button', { name: 'Y tế', exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Chuyên ngành và công cụ', exact: true })).toHaveCount(0)
+  await group.getByRole('button', { name: 'Đấu giá', exact: true }).click()
+  await expect(group.getByRole('button', { name: 'Đấu giá', exact: true })).toHaveAttribute('aria-current', 'page')
 })

@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input'
 import { api } from './api'
 import { jsonRequest, savedQuery, useBidData } from './bidApi'
 import { caseUrl, noticeUrl } from './routes'
-import { formatPrice, formatTime } from './procurementFormat'
+import { formatCompactVnd, formatPrice, formatTime, noticeTime } from './procurementFormat'
 import type { Profile } from './pages/ho-so-nang-luc/Capability'
 
 const requirementNames = {
@@ -72,17 +72,22 @@ export function BidQueue() {
     .sort((a, b) => (a.task.due_on ?? '9999').localeCompare(b.task.due_on ?? '9999'))
   const overdue = work.filter(({ task }) => task.due_on && task.due_on < today)
   const needsReview = (item: QueueCase) => !item.decision || item.decision === 'review' || item.newer_saved || item.profile_changed
-  const waiting = cases.filter(needsReview)
-  const otherCases = filter === 'review' ? cases.filter(item => !needsReview(item)) : cases
+  const deadline = (item: QueueCase) => item.closes_at ? noticeTime(item.closes_at) : Number.NaN
+  const now = Date.now()
+  const priority = (item: QueueCase) => deadline(item) >= now ? deadline(item) : Infinity
+  const orderedCases = [...cases].sort((a, b) => priority(a) - priority(b))
+  const waiting = orderedCases.filter(needsReview)
+  const visibleWaiting = filter === 'review' || (filter === 'all' && !work.length && waiting.length > 0)
+  const otherCases = visibleWaiting ? orderedCases.filter(item => !needsReview(item)) : orderedCases
   const visible = filter === 'overdue' ? overdue : work
-  return <div className="bid-split-layout">
+  return <div className="bid-split-layout page-density bid-queue-page">
     <div className="bid-queue-main">
       <section className="panel" aria-label="Hàng đợi của đội">
         <div className="bid-section-heading"><div className="panel-heading"><h2>Hàng đợi của đội</h2>
           {result.data && <p>{cases.length} hồ sơ đang theo dõi · Ngày {shortDay(today)}</p>}</div>
           <div className="records-actions">
             <Button asChild variant="outline"><a href="/theo-doi">Theo dõi thay đổi</a></Button>
-            <Button asChild variant="outline"><a href="/du-thau/danh-muc">Danh mục dự kiến</a></Button>
+            <Button asChild><a href="/du-thau/danh-muc">Danh mục dự kiến</a></Button>
           </div>
         </div>
         {!result.data ? <Pending {...result} /> : <>
@@ -92,7 +97,10 @@ export function BidQueue() {
               {filterLabel[key]} · {[work.length, overdue.length, waiting.length][index]}
             </Button>)}
           </div>
-          {filter === 'review' ? <CaseList filter={filter} cases={waiting} empty="Hiện chưa có gói cần rà hoặc duyệt." />
+          {visibleWaiting ? <>
+            {filter !== 'review' && <h3 className="bid-subhead">Gói cần rà hoặc duyệt</h3>}
+            <CaseList filter={filter} cases={waiting} empty="Hiện chưa có gói cần rà hoặc duyệt." continueLabel />
+          </>
             : visible.length ? <div className="table-wrap opportunity-table"><table>
               <thead><tr><th>Việc tiếp theo</th><th>Người phụ trách</th><th>Hạn nội bộ</th></tr></thead>
               <tbody>{visible.map(({ item, task }) => <tr key={caseUrl(item.code, item.version) + task.requirement}>
@@ -105,8 +113,8 @@ export function BidQueue() {
             </table></div> : <p className="empty">{filter === 'overdue' ? 'Hiện chưa có việc quá hạn.' : 'Hiện chưa có việc đang mở.'}</p>}
         </>}
       </section>
-      {result.data && (filter !== 'review' || otherCases.length > 0) && <section className="panel">
-        <div className="panel-heading"><h2>{filter === 'review' ? 'Gói đang xử lý khác' : 'Gói đang xử lý'}</h2></div>
+      {result.data && (!visibleWaiting || otherCases.length > 0) && <section className="panel">
+        <div className="panel-heading"><h2>{visibleWaiting ? 'Gói đang xử lý khác' : 'Gói đang xử lý'}</h2></div>
         <CaseList filter={filter} cases={otherCases} empty="Gói đưa vào rà soát từ Cơ hội sẽ xuất hiện ở đây." />
         {!cases.length && <div className="actions bid-action-row"><Button asChild><a href="/co-hoi">Tìm gói ở Cơ hội</a></Button></div>}
       </section>}
@@ -154,9 +162,9 @@ function OpportunityScreening({ cases, queueReady }: { cases: QueueCase[]; queue
   </section>
 }
 
-function CaseList({ cases, empty, filter }: { cases: QueueCase[]; empty: string; filter: QueueFilter }) {
+function CaseList({ cases, empty, filter, continueLabel = false }: { cases: QueueCase[]; empty: string; filter: QueueFilter; continueLabel?: boolean }) {
   return cases.length ? <ul className="bid-case-list">{cases.map(item => <li key={caseUrl(item.code, item.version)}>
-    <div><a href={caseUrl(item.code, item.version) + queueQuery(filter)} className="row-link">{item.name}</a>
+    <div><a href={caseUrl(item.code, item.version) + queueQuery(filter)} className="row-link">{item.name}{continueLabel && <span aria-hidden="true"> · Tiếp tục rà</span>}</a>
       <small>{item.code} · Bản lưu {item.version}{item.closes_at && ' · ' + formatTime(item.closes_at)}</small></div>
     <span>{item.newer_saved || item.profile_changed ? 'Cần rà lại' : item.decision ? decisionLabels[item.decision] : 'Chờ duyệt'}</span>
   </li>)}</ul> : <p className="empty">{empty}</p>
@@ -167,7 +175,9 @@ export function BidCase({ code, version }: { code: string; version: string }) {
   const result = useBidData<Analysis>(root + '/analysis' + savedQuery)
   const [selected, setSelected] = useState(() => location.hash.slice(1) as RequirementKey)
   const data = result.data
-  const row = data?.requirements.find(item => item.key === selected) ?? data?.requirements[0]
+  const firstBlocker = data?.requirements.find(item => item.state === 'below')
+    ?? data?.requirements.find(item => !item.confirmation)
+  const row = data?.requirements.find(item => item.key === selected) ?? firstBlocker ?? data?.requirements[0]
   useEffect(() => {
     const syncHash = () => setSelected(location.hash.slice(1) as RequirementKey)
     window.addEventListener('hashchange', syncHash)
@@ -185,7 +195,7 @@ export function BidCase({ code, version }: { code: string; version: string }) {
     setSelected(key)
   }
 
-  return <>
+  return <div className="page-density bid-case-page">
     <Button asChild variant="ghost"><a href={'/du-thau' + queueQuery(queueFilter())}>
       <ArrowLeft size={16} aria-hidden="true" /> Về hàng đợi</a></Button>
     {!data || !row ? <Pending {...result} /> : <>
@@ -200,6 +210,17 @@ export function BidCase({ code, version }: { code: string; version: string }) {
           <span>{data.read_blocks} phần đã đọc · {data.eligibility === 'open' ? 'Còn hạn' : data.eligibility === 'closed' ? 'Đã đóng hoặc có kết quả' : 'Chưa xác định hạn'}</span>
           {data.newer_saved && <a className="row-link" href={noticeUrl(code, data.newer_saved)}>Xem bản lưu mới hơn {data.newer_saved}</a>}
         </div>
+        {firstBlocker && <dl className="records-readout bid-review-summary">
+          <div><dt>Điều kiện cần xem</dt><dd>{firstBlocker.label}</dd>
+            {firstBlocker.minimum != null && <small title={formatPrice(firstBlocker.minimum, 'VND')}>Yêu cầu {formatCompactVnd(firstBlocker.minimum, 'VND', 3)}</small>}</div>
+          <div><dt>Trạng thái minh chứng</dt><dd>{requirementLabels[firstBlocker.state]}</dd></div>
+          <div><dt>Tiếp theo</dt><dd><a className="row-link" href={'#' + firstBlocker.key} onClick={() => {
+            select(firstBlocker.key)
+            const condition = document.getElementById('requirement-' + firstBlocker.key)
+            condition?.focus({ preventScroll: true })
+            condition?.scrollIntoView({ block: 'nearest' })
+          }}>Mở căn cứ và checklist</a></dd></div>
+        </dl>}
         {data.notes.length > 0 && <details className="bid-reading-notes"><summary>Ghi chú khi đọc ({data.notes.length})</summary>
           <ul className="bid-notes">{data.notes.map(note => <li key={note}>{note}</li>)}</ul></details>}
         <div className="bid-compare">
@@ -215,6 +236,7 @@ export function BidCase({ code, version }: { code: string; version: string }) {
             <h3 className="bid-subhead">{row.label}</h3>
             {row.minimum !== null && <p>Ngưỡng <strong>{formatPrice(row.minimum, 'VND')}</strong>
               {row.provided !== null && <> · Đã khai <strong>{formatPrice(row.provided, 'VND')}</strong></>}</p>}
+            {row.state === 'missing_profile' && <p><a className="row-link" href={'/nang-luc#' + (row.key === 'security' ? 'documents' : row.key)}>Bổ sung trong Hồ sơ năng lực</a></p>}
             {row.sources.length ? row.sources.map((source, index) =>
               <blockquote className="bid-source" key={index}><p>{source.quote}</p>
                 <footer><a className="row-link" href={source.link} target="_blank" rel="noreferrer">
@@ -255,7 +277,7 @@ export function BidCase({ code, version }: { code: string; version: string }) {
         </li>)}</ul>}
       </section>
     </>}
-  </>
+  </div>
 }
 
 function ConfirmRequirement({ root, row, fingerprint, reload }: {

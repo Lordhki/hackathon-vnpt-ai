@@ -41,3 +41,19 @@ Cùng trang · [Gói đang theo dõi] [Lịch gửi khi có quyền]
 ## Bản frontend triển khai · 25/12/2026
 
 Tuyến `/theo-doi`. Inbox 65/35 lưu bộ lọc tại trình duyệt, so lần kiểm thủ công với lần trước, khử trùng sự kiện giữa nhiều bộ lọc và mở được bản cũ/mới. Ca kiểm hai bộ lọc khớp một đổi hạn. Lịch chạy server, phân quyền, email, lịch sử nhiều thiết bị và AI tóm tắt cần tích hợp riêng.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Chuyên viên theo dõi** cần thấy thay đổi nào ảnh hưởng hạn hoặc hồ sơ đang chuẩn bị.
+
+- **Bố cục.** Đưa đổi hạn và đổi bản của gói đang rà lên trước. Mỗi sự kiện ghi giá trị cũ, mới, thời điểm phát hiện và lối mở đúng bản. Điểm vào cho người mới là tạo bộ lọc đầu tiên. Hiện thời điểm kiểm thủ công gần nhất và phân biệt lần lấy mốc với lần đã đối chiếu.
+- **Biểu đồ thêm.** Khi inbox có nhiều sự kiện, thử thanh ngang theo loại thay đổi hoặc cột xếp chồng theo tuần kể từ lúc bắt đầu ghi nhận. Đếm theo sự kiện đã khử trùng, ghi khoảng thời gian và chỉ dùng ngày có lịch sử kiểm. Bấm thanh để lọc inbox.
+- **Nghiệm thu.** Hai bộ lọc cùng khớp một đổi hạn cho đúng một sự kiện. Mở bản cũ và mới, đánh dấu đã đọc, kiểm danh sách và số đếm cập nhật nhất quán.
+
+### Đã triển khai sau review
+
+Ưu tiên đổi hạn/đổi bản của gói đang rà, hiển thị giá trị cũ–mới, thời điểm phát hiện và lần kiểm thủ công. Lần đầu ghi Lấy mốc, từ lần sau ghi Đã đối chiếu. Thanh theo loại chỉ hiện từ năm sự kiện và hai loại trong phạm vi đọc. Ca hai bộ lọc chỉ tạo một sự kiện vẫn đạt.
+
+### Mật độ và cỡ chữ
+
+Tóm tắt và thao tác kiểm đặt chung một hàng nếu đủ rộng. Inbox giữ nhiều diện tích hơn phần quản lý bộ lọc. Khung kết quả xếp dọc khi hẹp.

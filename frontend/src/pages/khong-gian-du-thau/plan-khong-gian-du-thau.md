@@ -73,3 +73,21 @@ Mỗi gợi ý cần có hồ sơ năng lực đang dùng, phiên bản đầu v
 - Danh mục dự kiến đưa các phương án BidTwin về cùng hàng chỉ tiêu gói, giờ, vốn và giá trị cơ hội. Bộ A–D mang nhãn mô phỏng. Ca đổi HD-02 sang cần xác minh chuyển A+B sang A+D và chuyển lại sau khi xác minh.
 
 Hàng đợi có lối **Theo dõi thay đổi**. Bộ lọc theo dõi lưu tại trình duyệt, độc lập với công việc đã đưa vào hàng đợi.
+
+## Đề xuất giao diện và biểu đồ · 25/12/2026
+
+**Chuyên viên** cần biết hôm nay xử lý gói nào. **Trưởng nhóm** cần biết điều kiện nào chặn quyết định và nguồn lực nào đã chạm giới hạn.
+
+- **Hàng đợi.** Đưa gói gần hạn, việc quá hạn và gói chờ duyệt lên trước. Khi có 0 việc mở nhưng còn gói chờ duyệt, mục đó có tên, hạn và nút tiếp tục rà. Giữ gợi ý cơ hội ở cột phụ, kèm lý do khớp. Khi hàng đợi có nhiều gói chồng hạn, thêm dải hạn theo ngày có thể bấm để lọc việc.
+- **Một gói đang rà.** Gom ba thông tin trên đầu: ngưỡng HSMT, trạng thái minh chứng và thao tác tiếp theo. Hiển thị “Doanh thu bình quân yêu cầu 4,348 tỷ đồng” ở ca thật; giữ số đầy đủ, khóa kỹ thuật và trích dẫn trong phần nguồn. Bấm trạng thái để mở đúng điều kiện, chứng cứ và checklist.
+- **Danh mục dự kiến.** Đưa hai thanh sử dụng nguồn lực lên đầu, dùng đơn vị riêng: **280/280 giờ** và **1.900/2.000 triệu đồng** ở ca A+B. Đặt **còn 0 giờ** và **còn 100 triệu đồng** ngay cạnh thanh. So phương án cạnh nhau dưới cùng giới hạn, làm nổi gói thêm/bớt, lý do và chênh lệch. Đổi nhãn giá trị sang **Tổng giá trị các gói được chọn**. Giữ nhãn mô phỏng A–D và phạm vi thuật toán hiện tại.
+- **Biểu đồ nâng cao.** Khi có giờ và hạn đáng tin, thử biểu đồ tải theo tuần so với giờ đội còn dành được. Khi tính được nhiều phương án dưới cùng giả định, thử đồ thị điểm để so tổng giá trị và một nguồn lực, ghi tài nguyên còn lại trong bảng chi tiết.
+- **Nghiệm thu.** Trưởng nhóm chỉ được nguồn lực đã hết ở ca A+B. Chuyển HD-02 sang **Cần xác minh**, so với A+D và xác nhận vì sao B ra khỏi danh mục; khôi phục minh chứng rồi kiểm lại kết quả.
+
+### Đã triển khai sau review
+
+Hàng đợi ưu tiên gói còn hạn, mở nhóm cần rà khi chưa có đầu việc. Nút Danh mục dự kiến là hành động chính của hàng đợi. Phần rà đưa điều kiện chặn, ngưỡng gọn và lối tới nguồn lên trước. BidTwin dùng thanh giờ/vốn riêng, hiển thị tài nguyên còn lại và chênh lệch với lần chạy trước cùng giới hạn. Kiểm A+B → A+D → A+B bằng HD-02. Tải tuần và đồ thị điểm nhiều phương án chờ đầu vào đã xác minh.
+
+### Mật độ và cỡ chữ
+
+Hàng đợi và một gói đang rà dùng khung rộng hơn, chữ lớn hơn. Danh mục dự kiến đặt phần mô phỏng cạnh gói và minh chứng trên màn rộng. Khung kết quả xếp dọc khi hẹp.

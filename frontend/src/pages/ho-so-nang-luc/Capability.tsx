@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { api } from '@/api'
 import { jsonRequest, useBidData } from '@/bidApi'
+import { formatPrice } from '@/procurementFormat'
 import { Pending } from '@/BidWorkspace'
 
 export type Profile = {
@@ -49,9 +50,14 @@ function ProfileForm({ initial, loadLatest }: { initial: Profile; loadLatest: ()
     finally { setSaving(false) }
   }
 
-  return <form className="bid-profile" onSubmit={submit}>
+  return <form className="bid-profile page-density capability-page" onSubmit={submit}>
     <header className="panel panel-heading"><h2>Năng lực dùng chung của đội</h2>
-      <p>Dữ liệu khai báo dùng để đối chiếu điều kiện. Ghi kỳ doanh thu và nguồn chứng từ trong phần minh chứng.</p>
+      <dl className="records-readout">
+        <div><dt><a className="row-link" href="#revenue">Doanh thu</a></dt><dd>{draft.revenue_vnd == null ? 'Chưa khai' : formatPrice(draft.revenue_vnd, 'VND')}</dd></div>
+        <div><dt><a className="row-link" href="#contract">Hợp đồng tương tự</a></dt><dd>{draft.similar_vnd == null ? 'Chưa khai' : formatPrice(draft.similar_vnd, 'VND')}</dd></div>
+        <div><dt><a className="row-link" href="#personnel">Nhân sự</a></dt><dd>{draft.personnel.trim() ? 'Đã khai' : 'Chưa khai'}</dd></div>
+      </dl>
+      <p>Ghi kỳ doanh thu và nguồn chứng từ trong phần minh chứng.</p>
     </header>
     <div className="bid-split-layout">
       <fieldset disabled={saving} className="panel bid-profile-fields">
@@ -61,15 +67,15 @@ function ProfileForm({ initial, loadLatest }: { initial: Profile; loadLatest: ()
         <label className="filter-field">Sản phẩm hoặc lĩnh vực quan tâm<Input value={draft.focus} maxLength={200}
           placeholder="Ví dụ: máy chủ" onChange={event => change({ focus: event.target.value })} /></label>
         {([['revenue_vnd', 'Doanh thu bình quân (VND)'], ['similar_vnd', 'Giá trị hợp đồng tương tự (VND)']] as const).map(([key, label]) =>
-          <label className="filter-field" key={key}>{label}<Input type="number" min={0} max={10 ** 15} step={1} value={draft[key] ?? ''}
+          <label className="filter-field" key={key}>{label}<Input id={key === 'revenue_vnd' ? 'revenue' : 'contract'} type="number" min={0} max={10 ** 15} step={1} value={draft[key] ?? ''}
             onChange={event => change({ [key]: event.target.value === '' ? null : Number(event.target.value) })} /></label>)}
-        <label className="filter-field">Nhân sự và lịch huy động<textarea rows={4} value={draft.personnel} maxLength={4000}
+        <label className="filter-field">Nhân sự và lịch huy động<textarea id="personnel" rows={4} value={draft.personnel} maxLength={4000}
           onChange={event => change({ personnel: event.target.value })} /></label>
       </fieldset>
       <fieldset disabled={saving} className="panel bid-profile-fields">
         <h3 className="bid-subhead">Ghi chú minh chứng</h3>
         <p>Ghi số hợp đồng, kỳ doanh thu và hiệu lực chứng từ để người rà đối chiếu.</p>
-        <label className="filter-field">Minh chứng, kỳ và hiệu lực<textarea rows={4} value={draft.documents} maxLength={4000}
+        <label className="filter-field">Minh chứng, kỳ và hiệu lực<textarea id="documents" rows={4} value={draft.documents} maxLength={4000}
           onChange={event => change({ documents: event.target.value })} /></label>
       </fieldset>
     </div>

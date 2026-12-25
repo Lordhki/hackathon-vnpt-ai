@@ -1,0 +1,94 @@
+/* Layout rules for content pages that opt in. */
+.procurement-workspace:has(> .page-density) {
+  max-width: none;
+  margin-inline: 0;
+}
+
+.workspace > .page-density {
+  min-width: 0;
+  container: content-page / inline-size;
+  font-size: 16px;
+  line-height: 1.45;
+  gap: 12px;
+}
+
+.page-density:not(.bid-split-layout) { display: grid; align-items: start; }
+.page-density > [data-slot='button'] { justify-self: start; }
+.page-density > *,
+.page-side-layout > * { min-width: 0; }
+
+.workspace .page-density .panel { padding: 16px; }
+.workspace .page-density .panel-heading { margin-bottom: 10px; }
+.workspace .page-density .panel h2,
+.workspace .page-density .panel-heading h2 { font-size: 21px; line-height: 1.25; }
+.workspace .page-density .panel-heading p,
+.workspace .page-density .records-scope,
+.workspace .page-density small { font-size: 14px; }
+.workspace .page-density :is(.filter-field, [data-slot='button'], table, .opportunity-table td) { font-size: 15px; }
+.workspace .page-density thead th { font-size: 14px; }
+.workspace .page-density .filter-field :is(input, select, textarea) {
+  font-size: 16px;
+  min-height: 40px;
+  width: 100%;
+  min-width: 0;
+}
+.page-density .records-actions { margin-block: 8px; }
+.watch-summary { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 8px 16px; }
+.workspace .watch-summary .panel-heading { margin: 0; }
+.reference-page > .panel > .filter-field,
+.tools-page .panel > .filter-field { max-width: 280px; }
+.page-density .records-filters { margin-block-end: 8px; }
+.page-density .bid-case-list { font-size: 15px; }
+.page-density .notice-key-figures dd,
+.page-density .records-readout dd { font-size: clamp(19px, 1.55vw, 24px); }
+.page-density .opportunity-table th[scope='row'] { overflow-wrap: anywhere; }
+.page-density .opportunity-table td { font-variant-numeric: tabular-nums; }
+.page-density .records-bars button { min-height: 40px; }
+
+.page-side-layout { display: grid; gap: 12px; align-items: start; }
+
+@container content-page (min-width: 960px) {
+  .page-side-layout:has(> :nth-child(2)) {
+    grid-template-columns: minmax(300px, 2fr) minmax(0, 3fr);
+  }
+  .tools-page .page-side-layout:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+  }
+  .auction-filters,
+  .medical-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); }
+}
+@media (min-width: 1350px) {
+  .workspace .portfolio-page { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+@media (min-width: 561px) {
+  .workspace .page-density :is(.notice-price, .notice-deadline),
+  .workspace .page-density :is(.organization-page, .portfolio-page) .records-table td {
+    white-space: nowrap;
+  }
+}
+@container content-page (max-width: 560px) {
+  .page-density .records-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 10px;
+  }
+  .page-density .records-filters .filter-field:first-child { grid-column: 1 / -1; }
+}
+
+.tools-heading {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+}
+.tools-heading > .filter-field { flex: 0 1 200px; }
+.related-filters > .filter-field { flex: 0 1 260px; }
+@container content-page (min-width: 960px) {
+  .capability-page .bid-profile-fields:first-child {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .capability-page .bid-profile-fields:first-child :is(h3, label:last-child) {
+    grid-column: 1 / -1;
+  }
+}
