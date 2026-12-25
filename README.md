@@ -8,15 +8,16 @@ BidSphere giúp đội dự thầu tìm thông báo có tài liệu lưu, rà đ
 2. Mở [bản đồ bố cục và plan từng trang](frontend/plan-bo-cuc-dashboard.md), [quy ước của repo](AGENTS.md), [điểm vào frontend](frontend/src/main.tsx) và [API backend](backend/main.py) khi nhận việc.
 3. Cài theo [requirements backend](backend/requirements.txt), [requirements nhập dữ liệu và kiểm thử backend](backend/requirements-import.txt), [package.json](frontend/package.json) và [package-lock.json](frontend/package-lock.json). Xem [cấu hình Vite](frontend/vite.config.ts) nếu cần đổi URL backend.
 
-Máy mới có thể chạy demo BidTwin tại `/du-thau/danh-muc` và chạy test ngay sau khi cài. Để mở gói thật, nhận bộ SQLite và tệp đính kèm được phép chia sẻ theo hướng dẫn trong bàn giao. SQLite, `data/collections/`, các PDF cục bộ và `docs/personal/` được giữ ngoài Git. [Quy tắc Git ignore](.gitignore)
+Sau khi pull, dùng [bản SQLite demo](data/demo/workspace.sqlite3) và các PDF đi kèm trong [kho tài liệu](data/collections/). Bản demo chứa dữ liệu thông báo và hồ sơ đã lưu. Các quyết định, nhiệm vụ và hồ sơ năng lực của đội được xóa khỏi bản chia sẻ. Database làm việc `data/workspace.sqlite3`, các tệp cục bộ khác và `docs/personal/` tiếp tục nằm ngoài Git. [Quy tắc Git ignore](.gitignore)
 
 ## Chạy thử
 
-Cần Node.js 22.12+, Python 3.12+, `uv` và Poppler (`pdftotext`, `pdftoppm`). Chạy từ thư mục dự án:
+Cần Node.js 22.12+, Python 3.12+, `uv` và Poppler (`pdftotext`, `pdftoppm`). Chạy từ thư mục dự án. Lệnh `cp` chỉ tạo database làm việc nếu file đó chưa tồn tại.
 
 ```bash
 uv venv backend/.venv --python 3.12
 uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
+test -e data/workspace.sqlite3 || cp data/demo/workspace.sqlite3 data/workspace.sqlite3
 backend/.venv/bin/uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
@@ -28,7 +29,7 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Mở địa chỉ Vite in ra, mặc định là `http://127.0.0.1:5173/co-hoi`. Backend đọc `data/workspace.sqlite3` và kho `data/collections/`. Có thể đặt `BIDSPHERE_DB` cho backend để dùng bản sao khi thử thao tác ghi. Trên bản sao repo chưa có bộ dữ liệu nội bộ, giao diện hiển thị danh mục trống cho đến khi có trích đoạn hoặc tệp hợp lệ được lưu.
+Mở địa chỉ Vite in ra, mặc định là `http://127.0.0.1:5173/co-hoi`. Backend đọc `data/workspace.sqlite3` và kho `data/collections/`. Có thể đặt `BIDSPHERE_DB` cho backend để dùng bản sao khi thử thao tác ghi. Nếu máy đã có database làm việc và muốn kiểm đúng dữ liệu vừa pull, sao chép riêng bản demo, rồi trỏ `BIDSPHERE_DB` vào bản sao đó. Dùng database làm việc để chạy thử các thao tác ghi.
 
 ## Luồng dự thầu
 
