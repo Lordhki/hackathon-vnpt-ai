@@ -1,6 +1,14 @@
 # BidSphere
 
-Bản web vòng 1 cho luồng **Cơ hội → Hồ sơ mời thầu → Minh chứng → Danh mục dự thầu**.
+BidSphere giúp đội dự thầu tìm thông báo có tài liệu lưu, rà điều kiện và theo dõi quyết định cùng checklist.
+
+## Bắt đầu cho thành viên mới
+
+1. Đọc [Bàn giao tái thiết BidSphere](docs/ban-giao-tai-thiet-bidsphere.md) để nắm phần Khoa đã làm, phần đang chờ và đề xuất chia việc cho nhóm bốn người.
+2. Mở [bản đồ bố cục và plan từng trang](frontend/plan-bo-cuc-dashboard.md), [quy ước của repo](AGENTS.md), [điểm vào frontend](frontend/src/main.tsx) và [API backend](backend/main.py) khi nhận việc.
+3. Cài theo [requirements backend](backend/requirements.txt), [requirements nhập dữ liệu và kiểm thử backend](backend/requirements-import.txt), [package.json](frontend/package.json) và [package-lock.json](frontend/package-lock.json). Xem [cấu hình Vite](frontend/vite.config.ts) nếu cần đổi URL backend.
+
+Máy mới có thể chạy demo BidTwin tại `/du-thau/danh-muc` và chạy test ngay sau khi cài. Để mở gói thật, nhận bộ SQLite và tệp đính kèm được phép chia sẻ theo hướng dẫn trong bàn giao. SQLite, `data/collections/`, các PDF cục bộ và `docs/personal/` được giữ ngoài Git. [Quy tắc Git ignore](.gitignore)
 
 ## Chạy thử
 
@@ -9,7 +17,6 @@ Cần Node.js 22.12+, Python 3.12+, `uv` và Poppler (`pdftotext`, `pdftoppm`). 
 ```bash
 uv venv backend/.venv --python 3.12
 uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
-backend/.venv/bin/python backend/fetch_public_tenders.py
 backend/.venv/bin/uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
@@ -21,19 +28,20 @@ npm ci
 npm run dev -- --host 127.0.0.1
 ```
 
-Mở địa chỉ Vite in ra, mặc định là `http://127.0.0.1:5173`. Backend lưu trạng thái trong `data/workspace.sqlite3`. Mặc định các minh chứng mẫu đã được xác nhận. Khi gói B đang chờ, mở **Minh chứng → Xác nhận đủ minh chứng** để chạy lại ca chính.
+Mở địa chỉ Vite in ra, mặc định là `http://127.0.0.1:5173/co-hoi`. Backend đọc `data/workspace.sqlite3` và kho `data/collections/`. Có thể đặt `BIDSPHERE_DB` cho backend để dùng bản sao khi thử thao tác ghi. Trên bản sao repo chưa có bộ dữ liệu nội bộ, giao diện hiển thị danh mục trống cho đến khi có trích đoạn hoặc tệp hợp lệ được lưu.
 
-Màn **Cơ hội** mặc định đọc danh mục từ SQLite qua API. Trên bản sao mới, hãy nhập dữ liệu theo hướng dẫn bên dưới hoặc chọn **Hồ sơ công khai** để mở bộ CNTT có sẵn. Chuyển sang **Gói mô phỏng** để chạy ca A+B → A+D. Lệnh tải ở trên chuẩn bị bộ PDF CNTT. Nếu bản sao workspace thiếu PDF của bộ thử cũ, tải từ URL trong [data/sources.json](data/sources.json) và lưu đúng tên ghi ở trường `file`. Bản công khai chỉ được dùng làm nguồn đối chiếu trong bản chạy cục bộ. Khi chia sẻ bài thi, ưu tiên trích dẫn trang và URL cơ quan phát hành.
+## Luồng dự thầu
+
+- **Cơ hội** tìm, lọc và phân trang theo mã thông báo có trích đoạn hoặc tệp lưu. Bảng lấy một bản lưu đại diện mỗi mã và cho xem các bản lưu khác trong chi tiết.
+- **Chi tiết thông báo** mở tài liệu, nguồn và lịch sử. Chọn **Đưa vào rà soát** để lưu gói vào hàng đợi của đội.
+- **Không gian dự thầu** ưu tiên việc đang mở và quá hạn theo hạn nội bộ. Từ một việc, mở trực tiếp điều kiện, căn cứ và checklist. Trong mỗi gói, lưu quyết định kèm lý do và xem lịch sử.
+- **Hồ sơ năng lực** lưu năng lực khai báo dùng chung. **Danh mục dự kiến** chạy bộ mô phỏng A–D và hiển thị tập được chọn cùng giới hạn giờ, vốn và lý do từng gói.
+
+Luồng chạy demo nội bộ cho một đội, với vai trò duyệt demo. Bộ đọc quy tắc trích điều kiện từ bản lưu và yêu cầu chuyên viên xác minh căn cứ. PDF ảnh có thể cần Tesseract tiếng Việt (`vie`). Thiết kế mở rộng nằm trong [đề cương proposal](docs/proposal-bidsphere.md).
 
 ## Nghiệm thu
 
-Dừng bản backend và Vite preview chạy tay trên cổng 8000 và 4173. Playwright sẽ khởi động cả hai với cơ sở dữ liệu thử riêng. Chuẩn bị bộ PDF CNTT và hai PDF ghi trong `data/sources.json` trước khi chạy các bài đối chiếu tài liệu.
-
-Chạy phép đo đọc hồ sơ từ thư mục gốc sau khi có đủ PDF:
-
-```bash
-backend/.venv/bin/python backend/benchmark.py
-```
+Dừng bản backend và Vite preview chạy tay trên cổng 8000 và 4173, hoặc chọn hai cổng trống qua `BIDSPHERE_TEST_API_PORT` và `BIDSPHERE_TEST_PREVIEW_PORT`. Playwright sẽ khởi động cả hai với SQLite thử riêng. [Cấu hình Playwright](frontend/playwright.config.ts)
 
 ```bash
 cd frontend
@@ -42,7 +50,28 @@ npx playwright install chromium
 npx playwright test
 ```
 
-- [Dữ liệu và đáp án](data/answers.json)
+## Nhập thông báo từ Mua Sắm Công
+
+Chạy từ thư mục dự án bằng Python 3.12 trở lên. Script dùng thư viện chuẩn và ghi vào `data/workspace.sqlite3`.
+
+```bash
+python3 backend/import_muasamcong.py --limit 20
+python3 backend/import_muasamcong.py --keyword 'phần mềm' --since 2026-12-01 --limit 20 --max-pages 15
+python3 backend/import_muasamcong.py --keyword IB2500330837 --limit 1
+```
+
+Script truy vấn tuần tự qua cổng e-GP, chờ mặc định 4 giây giữa các trang và xử lý `429` theo `Retry-After` khi có. Có thể đặt `--delay` từ 3 giây trở lên. `--since` và `--until` lọc các trang đã đọc theo ngày Việt Nam, vì vậy `--max-pages` có thể làm một lần nhập kết thúc trước khi tới ngày cần tìm. Mỗi trang hợp lệ được ghi riêng. Chạy lại cùng mã và phiên bản sẽ bỏ qua bản đã đủ dữ liệu và chỉ bổ sung các trường nguồn mới điền được. Nếu Python trong môi trường ảo báo lỗi TLS `DH_KEY_TOO_SMALL`, dùng Python hệ thống có thể kết nối và giữ nguyên xác thực TLS.
+
+### Dữ liệu cho dashboard
+
+| Màn hình | Dữ liệu |
+| --- | --- |
+| Danh sách thông báo | Dùng mã TBMT, tên, lĩnh vực, chủ đầu tư, địa bàn, giá có đơn vị, ngày đăng, hạn đóng và phương thức tham dự từ e-GP. Giữ link thông báo gốc để đối chiếu. |
+| Kế hoạch lựa chọn nhà thầu | Dùng mã kế hoạch đã lưu trong JSON nguồn để nối với bản ghi kế hoạch khi xây bộ nhập kế hoạch. |
+| Kết quả lựa chọn nhà thầu | Thử luồng hiển thị với ngày công bố, tên nhà thầu và mức giá có trong bản ghi tìm kiếm. Thu thập thêm kết quả theo từng lô trước khi làm thống kê giá và hồ sơ nhà thầu. |
+| Hồ sơ mời thầu | Hiển thị trạng thái tài liệu từ tệp và văn bản thực sự đã lưu. Đợt nhập e-GP chỉ lấy danh mục. |
+
+API Cơ hội chọn phiên bản có bản lưu trước khi áp dụng các bộ lọc. Nếu trùng mã và phiên bản giữa hai nguồn, ưu tiên bản từ DauThau.bid khi bản đó có tài liệu lưu. API tra cứu cũ vẫn hỗ trợ đọc theo từng phiên bản.
 
 ## Nhập hồ sơ từ DauThau.bid
 
@@ -58,7 +87,7 @@ Bộ nhập mở trang OAuth và chờ cấp quyền đọc. Thông tin đăng n
 SQLite lưu danh mục, mục lục, nội dung phần đã đọc và trạng thái từng tệp theo nguồn, mã TBMT và phiên bản. Hàng chờ được lưu trước khi đọc hồ sơ. Tệp đã lấy được nằm trong `data/collections/` với tên theo SHA-256. Batch lấy các phần nhận diện là Chương III/V hoặc tiêu chuẩn/yêu cầu kỹ thuật (tối đa 8 trang mỗi phần), tối đa 3 tệp PDF/DOCX/XLSX có liên kết trực tiếp từ e-GP mỗi gói. Vẫn lưu liên kết cho các tệp ngoài phạm vi tải của batch.
 
 - `--resume` đọc các mã còn chờ mà không truy vấn tìm kiếm. Cần cấp quyền OAuth cho phiên mới.
-- `--retry-files` tải lại các tệp có URL e-GP đã lưu, không dùng OAuth hoặc lượt MCP.
-- `GET /api/procurement/notices?limit=30&offset=0` đọc danh mục và số liệu độ phủ. Có thể lọc bằng `sector`.
+- `--retry-files --code IB2600636833 --delay 4` thử lại các URL e-GP đã lưu của một gói, không dùng OAuth hoặc lượt MCP. Mỗi yêu cầu cách nhau ít nhất 4 giây. Bỏ `--code` để thử trên các thông báo đang hiển thị trong danh mục.
+- `GET /api/procurement/notices?limit=30&offset=0` đọc danh mục và số liệu độ phủ. Có thể lọc bằng `sector`, `mode=online|offline` và `q` theo tên gói, mã hoặc bên mời thầu.
 - `GET /api/procurement/notices/{code}/{version}` đọc chi tiết và trạng thái tài liệu của phiên bản. API trả thông tin và liên kết nguồn. Màn chi tiết có thể đọc bản trích và mở tệp qua API cục bộ khi hồ sơ đã được lưu.
-- Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement`.
+- Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement test_bid_workspace`.
