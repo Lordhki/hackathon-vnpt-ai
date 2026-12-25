@@ -24,7 +24,7 @@ from mcp.client.auth import OAuthClientProvider
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.auth import OAuthClientMetadata
 
-from procurement import (DATA, OFFICIAL_HOSTS, SOURCE, catalog_db, complete_notice,
+from procurement import (DATA, HAS_TEXT, OFFICIAL_HOSTS, SOURCE, VISIBLE_NOTICE, VISIBLE_SOURCES, catalog_db, complete_notice,
                          queue_notices, queued_notices, save_material, save_notice, valid_url)
 
 URL = "https://dauthau.bid/mcp"
@@ -183,7 +183,7 @@ def candidate(row, sector, until):
 async def collect(session, args):
     tools = {tool.name: tool.inputSchema for tool in (await session.list_tools()).tools}
     for name in ("tim_kiem", "noi_dung_hsmt"):
-        if name not in tools:
+        if name not in tools and (name != "tim_kiem" or not (args.resume or args.missing_documents)):
             raise ImportErrorFromSource(f"DauThau.bid chưa cấp công cụ {name}.")
 
     last_call = 0.0
@@ -200,11 +200,30 @@ async def collect(session, args):
                     raise
                 await asyncio.sleep(10)
 
-    if not args.resume:
-        await discover(tools["tim_kiem"], read_tool, args)
-    with catalog_db() as conn:
-        pending = queued_notices(conn)
-    selected = [item for item in pending if item["published_on"] <= args.until.isoformat()][:args.limit]
+    if args.missing_documents:
+        with catalog_db() as conn:
+            rows = conn.execute(
+                f"""SELECT n.code, n.version, n.name, n.sector, n.published_on, n.source_url, n.catalog_json
+                    FROM procurement_notices n WHERE {VISIBLE_NOTICE} AND n.published_on <= ?
+                    AND NOT EXISTS (
+                        SELECT 1 FROM procurement_material m
+                        WHERE (m.source, m.code, m.version) = (n.source, n.code, n.version)
+                        AND (m.file_path IS NOT NULL OR ({HAS_TEXT}))
+                    )
+                    ORDER BY n.published_on DESC, n.code, n.version LIMIT ?""",
+                (*VISIBLE_SOURCES, args.until.isoformat(), args.limit),
+            ).fetchall()
+        selected = []
+        for row in rows:
+            item = dict(row)
+            item["raw"] = json.loads(item.pop("catalog_json"))
+            selected.append(item)
+    else:
+        if not args.resume:
+            await discover(tools["tim_kiem"], read_tool, args)
+        with catalog_db() as conn:
+            pending = queued_notices(conn)
+        selected = [item for item in pending if item["published_on"] <= args.until.isoformat()][:args.limit]
     succeeded = 0
     async with file_client() as files:
         for item in selected:
@@ -216,8 +235,9 @@ async def collect(session, args):
             except ImportErrorFromSource as exc:
                 print(f"{code}: {exc}", flush=True)
             else:
-                with catalog_db() as conn:
-                    complete_notice(conn, code)
+                if not args.missing_documents:
+                    with catalog_db() as conn:
+                        complete_notice(conn, code)
                 succeeded += 1
     print(f"Đã nhập {succeeded}/{len(selected)} gói được chọn trong đợt này.", flush=True)
 
@@ -258,6 +278,8 @@ async def import_notice(item, read_tool, files):
         raise ImportErrorFromSource("Mục lục trả mã gói khác yêu cầu.")
     raw_version = str(notice.get("phienBan", item["raw"].get("noticeVersion", "")))
     version = raw_version.zfill(2) if re.fullmatch(r"[0-9]{1,6}", raw_version) else "unknown"
+    if item.get("version") not in (None, version):
+        raise ImportErrorFromSource("Mục lục không khớp phiên bản đang thiếu.")
     item["source_url"] = valid_url(notice.get("url"), {SOURCE, *OFFICIAL_HOSTS}) or item["source_url"]
     with catalog_db() as conn:
         save_notice(conn, item, version, manifest)
@@ -335,34 +357,55 @@ async def download(client, url, suffix):
         return target.relative_to(DATA).as_posix(), sha
 
 
-async def retry_files():
+async def retry_files(code=None, delay=4):
     with catalog_db() as conn:
         pending = conn.execute(
-            """SELECT code, version, item_key, label, source_url, file_path
-               FROM procurement_material WHERE source=? AND source_url IS NOT NULL
-               AND item_key LIKE 'attachment:%' ORDER BY code, version, rowid""", (SOURCE,),
+            f"""SELECT m.source, m.code, m.version, m.item_key, m.label, m.source_url
+               FROM procurement_notices n JOIN procurement_material m USING (source, code, version)
+               WHERE {VISIBLE_NOTICE} AND (? IS NULL OR m.code = ?)
+               AND m.file_path IS NULL AND m.source_url IS NOT NULL
+               AND m.item_key LIKE 'attachment:%' ORDER BY n.published_on DESC, m.code, m.version, m.rowid""",
+            (*VISIBLE_SOURCES, code, code),
         ).fetchall()
     by_notice = {}
     saved = failed = 0
+    attempted = False
+    limited = False
     async with file_client() as client:
         for item in pending:
             notice = item["code"], item["version"]
             suffix = Path(item["label"]).suffix.lower()
-            if suffix not in FILE_TYPES or by_notice.get(notice, 0) >= 3:
+            if (suffix not in FILE_TYPES or by_notice.get(notice, 0) >= 3
+                    or not valid_url(item["source_url"], OFFICIAL_HOSTS)):
                 continue
             by_notice[notice] = by_notice.get(notice, 0) + 1
-            if item["file_path"]:
-                continue
+            if attempted:
+                await asyncio.sleep(delay)
+            attempted = True
             try:
                 path, digest = await download(client, item["source_url"], suffix)
-            except (httpx.HTTPError, ValueError):
+            except (httpx.HTTPError, ValueError) as error:
                 failed += 1
+                if isinstance(error, httpx.HTTPStatusError):
+                    status = error.response.status_code
+                    print(f"{notice[0]}/{notice[1]}: HTTP {status}.", flush=True)
+                    if status in (401, 403, 429):
+                        limited = True
+                        break
+                else:
+                    print(f"{notice[0]}/{notice[1]}: {type(error).__name__}.", flush=True)
                 continue
             with catalog_db() as conn:
-                save_material(conn, *notice, item["item_key"], item["label"],
-                              url=item["source_url"], path=path, digest=digest)
-            saved += 1
+                changed = conn.execute(
+                    """UPDATE procurement_material SET file_path = ?, sha256 = ?
+                       WHERE source = ? AND code = ? AND version = ? AND item_key = ?
+                       AND source_url = ? AND file_path IS NULL""",
+                    (path, digest, item["source"], *notice, item["item_key"], item["source_url"]),
+                ).rowcount
+            saved += changed
     print(f"Đã lưu thêm {saved} tệp từ URL gốc, còn {failed} tệp thử lại chưa tải được.", flush=True)
+    if limited:
+        raise ImportErrorFromSource("Cổng nguồn yêu cầu dừng. Các tệp còn lại được giữ để thử sau.")
 
 
 def main():
@@ -370,13 +413,21 @@ def main():
     cli.add_argument("--until", type=date.fromisoformat, default=datetime.now(VIETNAM).date())
     cli.add_argument("--per-field", type=int, choices=range(1, 7), default=6)
     cli.add_argument("--limit", type=int, choices=range(1, 25), default=24)
-    cli.add_argument("--retry-files", action="store_true", help="Thử lại tệp e-GP đã có URL, không gọi MCP")
-    cli.add_argument("--resume", action="store_true", help="Đọc các mã đã xếp hàng, không gọi tìm kiếm")
+    actions = cli.add_mutually_exclusive_group()
+    actions.add_argument("--missing-documents", action="store_true", help="Bổ sung tài liệu cho các phiên bản chưa có bản lưu")
+    actions.add_argument("--retry-files", action="store_true", help="Thử lại tệp e-GP đã có URL, không gọi MCP")
+    actions.add_argument("--resume", action="store_true", help="Đọc các mã đã xếp hàng, không gọi tìm kiếm")
+    cli.add_argument("--code", type=str.upper, help="Chỉ thử lại tệp của mã thông báo này")
+    cli.add_argument("--delay", type=int, default=4, help="Số giây nghỉ khi thử lại URL gốc, tối thiểu 4")
     args = cli.parse_args()
+    if args.code and (not args.retry_files or not CODE.fullmatch(args.code)):
+        cli.error("--code cần mã TBMT hợp lệ và --retry-files")
+    if args.delay < 4:
+        cli.error("--delay tối thiểu 4 giây")
     with catalog_db():
         pass
     try:
-        asyncio.run(retry_files() if args.retry_files else authorized_import(args))
+        asyncio.run(retry_files(args.code, args.delay) if args.retry_files else authorized_import(args))
     except BaseExceptionGroup as exc:
         while isinstance(exc, BaseExceptionGroup):
             exc = exc.exceptions[0]

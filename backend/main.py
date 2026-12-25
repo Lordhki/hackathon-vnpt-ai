@@ -1,17 +1,22 @@
 import json
+import hashlib
 import os
 import sqlite3
 import subprocess
 from contextlib import closing
+from datetime import date
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from zipfile import BadZipFile, ZipFile
 from typing import Literal
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
+import bid_workspace
 from engine import EVIDENCE, TENDERS, choose, extract
-from procurement import list_notices, notice_detail, notice_material
+from procurement import catalog_db, collection_file, list_notices, notice_detail, notice_material, save_material
 
 DATA = Path(__file__).resolve().parents[1] / "data"
 DB = Path(os.environ.get("BIDSPHERE_DB", DATA / "workspace.sqlite3"))
@@ -174,23 +179,55 @@ def benchmark():
 
 
 @app.get("/api/procurement/notices")
-def procurement_notices(limit: int = 30, offset: int = 0, sector: str | None = None, q: str = ""):
+def procurement_notices(limit: int = 30, offset: int = 0, sector: str | None = None, q: str = "", mode: str | None = None,
+                        sort: str | None = None, documents: Literal["text", "files", "missing"] | None = None,
+                        province: str = "", published_from: date | None = None, published_to: date | None = None,
+                        closing_from: date | None = None, closing_to: date | None = None, plan: str = "",
+                        investor: str = "", buyer: str = "", contractor: str = "",
+                        saved_only: bool = False, open_only: bool = False,
+                        price_min: int | None = None, price_max: int | None = None):
     if not 1 <= limit <= 100 or not 0 <= offset <= 100000 or (sector and len(sector) > 60) or len(q) > 200:
         raise HTTPException(422, "Bộ lọc danh mục không hợp lệ.")
-    return list_notices(limit, offset, sector, q)
+    if mode not in (None, "online", "offline"):
+        raise HTTPException(422, "Hình thức tham dự không hợp lệ.")
+    if sort not in (None, "closing", "fit"):
+        raise HTTPException(422, "Thứ tự sắp xếp không hợp lệ.")
+    if len(province) > 120 or any(len(value) > 64 for value in (plan, investor, buyer, contractor)):
+        raise HTTPException(422, "Bộ lọc địa bàn, kế hoạch hoặc tổ chức không hợp lệ.")
+    for start, end in ((published_from, published_to), (closing_from, closing_to)):
+        if start and end and start > end:
+            raise HTTPException(422, "Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.")
+    if any(value is not None and not 0 <= value <= 10**15 for value in (price_min, price_max)) or (
+        price_min is not None and price_max is not None and price_min > price_max
+    ):
+        raise HTTPException(422, "Khoảng giá VND không hợp lệ.")
+    focus = bid_workspace.profile()["focus"] if saved_only else ""
+    def reasons(name, sector):
+        return bid_workspace.rank_matches(focus, name, sector)
+
+    result = list_notices(limit, offset, sector, q, mode, sort, documents, province=province.strip(),
+                        published_from=published_from, published_to=published_to,
+                        closing_from=closing_from, closing_to=closing_to, plan=plan.strip(), investor=investor.strip(),
+                        buyer=buyer.strip(), contractor=contractor.strip(), saved_only=saved_only, open_only=open_only,
+                        price_min=price_min, price_max=price_max, fit=lambda name, sector: len(reasons(name, sector)))
+    if saved_only:
+        for item in result["items"]:
+            item["fit_reasons"] = reasons(item["name"], item["sector"])
+        result["has_fit_profile"] = bool(focus.strip())
+    return result
 
 
 @app.get("/api/procurement/notices/{code}/{version}")
-def procurement_notice(code: str, version: str):
-    result = notice_detail(code, version)
+def procurement_notice(code: str, version: str, saved_only: bool = False):
+    result = notice_detail(code, version, saved_only=saved_only)
     if result is None:
         raise HTTPException(404, "Không tìm thấy phiên bản hồ sơ.")
     return result
 
 
 @app.get("/api/procurement/notices/{code}/{version}/materials/{item_key}/content")
-def procurement_content(code: str, version: str, item_key: str):
-    result = notice_material(code, version, item_key)
+def procurement_content(code: str, version: str, item_key: str, saved_only: bool = False):
+    result = notice_material(code, version, item_key, saved_only=saved_only)
     if result is None or result["content_json"] is None:
         raise HTTPException(404, "Chưa có nội dung đã lưu.")
     content = json.loads(result["content_json"])
@@ -201,13 +238,12 @@ def procurement_content(code: str, version: str, item_key: str):
 
 
 @app.get("/api/procurement/notices/{code}/{version}/materials/{item_key}/file")
-def procurement_file(code: str, version: str, item_key: str):
-    result = notice_material(code, version, item_key)
+def procurement_file(code: str, version: str, item_key: str, saved_only: bool = False):
+    result = notice_material(code, version, item_key, saved_only=saved_only)
     if result is None or not result["file_path"]:
         raise HTTPException(404, "Chưa có bản tệp lưu trên BidSphere.")
-    root = DATA / "collections"
-    path = (DATA / result["file_path"]).resolve()
-    if path.parent != root or path.suffix not in {".pdf", ".docx", ".xlsx"} or not path.is_file():
+    path = collection_file(DATA, result["file_path"])
+    if path is None:
         raise HTTPException(404, "Không tìm thấy bản tệp đã lưu.")
     pdf = path.suffix == ".pdf"
     label = Path(result["label"]).name
@@ -215,3 +251,173 @@ def procurement_file(code: str, version: str, item_key: str):
     return FileResponse(path, filename=filename, media_type="application/pdf" if pdf else "application/octet-stream",
                         content_disposition_type="inline" if pdf else "attachment",
                         headers={"X-Content-Type-Options": "nosniff"})
+
+
+class TeamProfile(BaseModel):
+    name: str = Field(default="", max_length=150)
+    focus: str = Field(default="", max_length=200)
+    revenue_vnd: int | None = Field(default=None, ge=0, le=10**15)
+    similar_vnd: int | None = Field(default=None, ge=0, le=10**15)
+    personnel: str = Field(default="", max_length=4000)
+    documents: str = Field(default="", max_length=4000)
+    revision: str | None = None
+
+
+class BidDecision(BaseModel):
+    fingerprint: str = Field(min_length=64, max_length=64)
+    decision: Literal["go", "no_go", "review"]
+    note: str = Field(max_length=4000)
+    revision: str | None = None
+    version_confirmed: bool = False
+
+
+class BidCase(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+    version: str = Field(min_length=1, max_length=32)
+
+
+class BidTask(BaseModel):
+    owner: str = Field(max_length=100)
+    due_on: date | None
+    done: bool
+    revision: int = Field(ge=0)
+
+
+class BidRequirementCheck(BaseModel):
+    fingerprint: str = Field(min_length=64, max_length=64)
+    note: str = Field(min_length=1, max_length=1000)
+    previous: str = Field(default="", max_length=1000)
+
+
+@app.get("/api/bid-workspace/profile")
+def bid_profile():
+    return bid_workspace.profile()
+
+
+@app.put("/api/bid-workspace/profile")
+def update_bid_profile(body: TeamProfile):
+    try:
+        return bid_workspace.save_profile(body.model_dump(exclude={"revision"}), body.revision)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@app.get("/api/bid-workspace/cases")
+def bid_cases():
+    return bid_workspace.case_queue()
+
+
+@app.post("/api/bid-workspace/cases")
+def add_bid_case(body: BidCase):
+    procurement_notice(body.code, body.version, saved_only=True)
+    bid_workspace.add_case(body.code, body.version)
+    return body.model_dump()
+
+
+@app.put("/api/bid-workspace/{code}/{version}/tasks/{key}")
+def bid_task(code: str, version: str, key: str, body: BidTask):
+    procurement_notice(code, version, saved_only=True)
+    if key not in bid_workspace.TOPICS:
+        raise HTTPException(404, "Không tìm thấy nhóm điều kiện.")
+    try:
+        return bid_workspace.save_task(code, version, key, body.owner.strip(),
+                                       body.due_on.isoformat() if body.due_on else None, body.done, body.revision)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@app.put("/api/bid-workspace/{code}/{version}/requirements/{key}")
+def bid_requirement(code: str, version: str, key: str, body: BidRequirementCheck):
+    analysis = bid_analysis(code, version, saved_only=True)
+    if body.fingerprint != analysis["base_fingerprint"]:
+        raise HTTPException(409, "Căn cứ đã thay đổi. Tải lại trước khi lưu xác nhận.")
+    row = next((row for row in analysis["requirements"] if row["key"] == key), None)
+    if not row or not row["sources"] or row["state"] in ("below", "missing_profile") or not body.note.strip():
+        raise HTTPException(422, "Cần trích đoạn và minh chứng đủ trước khi xác nhận.")
+    try:
+        bid_workspace.save_requirement_check(code, version, key, body.fingerprint, body.note.strip(),
+                                             body.previous, analysis["profile_revision"])
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    return bid_analysis(code, version, saved_only=True)
+
+
+@app.get("/api/bid-workspace/discover")
+def bid_discover(q: str = "", recent: bool = True, scope: Literal["all", "open", "materials"] = "all"):
+    if len(q) > 200:
+        raise HTTPException(422, "Từ khóa dài tối đa 200 ký tự.")
+    return bid_workspace.discoveries(q.strip(), recent, scope)
+
+
+@app.get("/api/bid-workspace/{code}/{version}/analysis")
+def bid_analysis(code: str, version: str, saved_only: bool = False):
+    notice = procurement_notice(code, version, saved_only=saved_only)
+    result = bid_workspace.assess(notice, bid_workspace.profile())
+    if saved_only:
+        result.update(name=notice["name"], closes_at=notice["closes_at"], tasks=bid_workspace.case_tasks(code, version),
+                      review_history=bid_workspace.review_history(code, version))
+    return result
+
+
+@app.put("/api/bid-workspace/{code}/{version}/review")
+def bid_review(code: str, version: str, body: BidDecision, saved_only: bool = False):
+    analysis = bid_analysis(code, version, saved_only=saved_only)
+    if analysis["fingerprint"] != body.fingerprint:
+        raise HTTPException(409, "Hồ sơ hoặc năng lực đã thay đổi. Hãy tải lại phân tích trước khi lưu.")
+    if body.decision == "go" and (not analysis["go_available"] or not body.version_confirmed):
+        raise HTTPException(422, "Go cần xác nhận các điều kiện, độ đầy đủ và phiên bản còn hiệu lực.")
+    note = body.note.strip()
+    if not note:
+        raise HTTPException(422, "Ghi căn cứ quyết định trước khi lưu.")
+    snapshot = {key: analysis[key] for key in ("profile_revision", "base_fingerprint", "requirements", "suggestion")}
+    snapshot["version_confirmed"] = body.version_confirmed
+    try:
+        result = bid_workspace.save_review(code, version, body.fingerprint, body.decision, note,
+                                           expected=body.revision, checked=saved_only, snapshot=snapshot)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+    if saved_only:
+        bid_workspace.add_case(code, version)
+    return result
+
+
+@app.put("/api/bid-workspace/{code}/{version}/document")
+async def bid_document(code: str, version: str, name: str, request: Request):
+    # Resolve the exact visible version before writing any file.
+    notice = procurement_notice(code, version)
+    label = Path(name.strip()).name
+    suffix = Path(label).suffix.lower()
+    signatures = {".pdf": b"%PDF-", ".docx": b"PK\x03\x04", ".xlsx": b"PK\x03\x04"}
+    if not label or len(label) > 200 or suffix not in signatures:
+        raise HTTPException(422, "Chọn tệp PDF, DOCX hoặc XLSX.")
+    directory = DATA / "collections"
+    directory.mkdir(exist_ok=True)
+    with TemporaryDirectory(prefix=".upload-", dir=directory) as staged:
+        path = Path(staged) / "upload"
+        digest = hashlib.sha256()
+        byte_count = 0
+        with path.open("wb") as stream:
+            async for chunk in request.stream():
+                byte_count += len(chunk)
+                if byte_count > bid_workspace.MAX_UPLOAD:
+                    raise HTTPException(413, "Dung lượng tệp tối đa 12 MB.")
+                digest.update(chunk)
+                stream.write(chunk)
+        with path.open("rb") as stream:
+            signature = signatures[suffix]
+            if stream.read(len(signature)) != signature:
+                raise HTTPException(422, "Nội dung tệp không khớp đuôi tệp.")
+        if suffix in (".docx", ".xlsx"):
+            part = "word/document.xml" if suffix == ".docx" else "xl/workbook.xml"
+            try:
+                with ZipFile(path) as archive:
+                    archive.getinfo(part)
+            except (BadZipFile, KeyError):
+                raise HTTPException(422, "Tệp Office không có cấu trúc phù hợp.") from None
+        sha = digest.hexdigest()
+        target = directory / (sha + suffix)
+        path.replace(target)
+    with catalog_db() as conn:
+        save_material(conn, code, version, "attachment:upload:" + sha + suffix, "Tệp người dùng cung cấp · " + label,
+                      path=target.relative_to(DATA).as_posix(), digest=sha, source=notice["source"])
+    return {"label": label, "size": byte_count}

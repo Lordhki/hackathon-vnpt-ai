@@ -1,0 +1,32 @@
+.records-page { min-width: 0; display: grid; gap: 16px; overflow-wrap: anywhere; }
+.records-page > * { min-width: 0; }
+.records-page p { max-width: 76ch; }
+.records-page .records-scope { color: var(--color-muted-foreground); font-size: 13px; }
+.records-page .filter-field { min-width: 0; }
+.records-page .filter-field select { max-width: 100%; }
+.records-filters { flex-wrap: wrap; }
+.records-filters .filter-field { flex: 1 1 155px; }
+.records-split { display: grid; grid-template-columns: minmax(0, 65fr) minmax(0, 35fr); align-items: start; gap: 16px; }
+.records-split > * { min-width: 0; }
+.records-equal { grid-template-columns: repeat(2,minmax(0,1fr)); }
+.records-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-block: 12px; }
+.records-table { max-width: 100%; }
+.records-page small { display: block; }
+.records-pagination { flex-wrap: wrap; }
+.records-bars { display: grid; gap: 4px; margin: 12px 0; }
+.records-bars button { display: grid; grid-template-columns: minmax(65px, 1fr) minmax(0, 3fr) 36px; align-items: center; gap: 8px; text-align: left; min-height: 38px; padding: 4px 8px; border-radius: 6px; }
+.records-bars button:hover, .records-bars button[aria-pressed='true'] { background: var(--color-accent); }
+.records-axis { display: flex; justify-content: space-between; margin-left: 25%; padding-right: 42px; font-size: 12px; }
+.records-readout { display: flex; flex-wrap: wrap; gap: 12px 24px; margin: 12px 0; }
+.records-readout dd { margin: 4px 0 0; font-size: 18px; font-weight: 600; }
+.records-options { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 12px; }
+.records-list { display: grid; gap: 10px; list-style: none; margin: 12px 0; padding: 0; }
+.records-list > li { padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+@media (max-width: 850px) { .records-split { grid-template-columns: minmax(0,1fr); } }
+.records-print-table { display: none; }
+@media print {
+  .records-report-controls, .desktop-nav, .toolbar, .records-pagination { display: none !important; }
+  .dashboard-shell { display: block !important; }
+  .records-print-table { display: table; }
+  .records-print-table tr { break-inside: avoid; }
+}
