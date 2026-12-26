@@ -17,7 +17,7 @@ type RequirementKey = keyof typeof requirementNames
 type Task = { requirement: RequirementKey; owner: string; due_on: string | null; done: number; revision: number }
 type Source = { label: string; location: string; page: number | null; quote: string; link: string; item_key: string }
 type Requirement = {
-  key: RequirementKey; label: string; state: 'missing_source' | 'review' | 'below' | 'value_met' | 'missing_profile'
+  key: RequirementKey; label: string; state: 'missing_source' | 'not_required' | 'review' | 'below' | 'value_met' | 'missing_profile'
   minimum: number | null; provided: number | null; sources: Source[]; confirmation: string
 }
 type Decision = 'go' | 'no_go' | 'review'
@@ -35,7 +35,7 @@ type QueueCase = {
 const decisionLabels = { go: 'Tham gia', no_go: 'Không tham gia', review: 'Cần bổ sung' }
 const requirementLabels = {
   missing_source: 'Chưa có căn cứ', review: 'Cần xác minh', below: 'Không đạt ngưỡng',
-  value_met: 'Đạt ngưỡng số · cần xác minh', missing_profile: 'Thiếu minh chứng',
+  value_met: 'Đạt ngưỡng số · cần xác minh', missing_profile: 'Thiếu minh chứng', not_required: 'Không yêu cầu',
 }
 const shortDay = (day: string) => day.split('-').reverse().join('/')
 const reviewTime = (stamp: string) => formatTime(stamp.includes('+') ? stamp : stamp.replace(' ', 'T') + 'Z')

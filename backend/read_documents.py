@@ -48,7 +48,7 @@ def saved_notices():
 def finding(requirement):
     if requirement["minimum"] is not None:
         return "có số"
-    return {"missing_source": "thiếu"}.get(requirement["state"], "có câu")
+    return {"missing_source": "thiếu", "not_required": "không cần"}.get(requirement["state"], "có câu")
 
 
 def report(open_on):

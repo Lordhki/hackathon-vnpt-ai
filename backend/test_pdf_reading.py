@@ -167,10 +167,12 @@ class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
         with procurement.catalog_db() as conn:
             procurement.save_material(conn, "IB2600000001", "00", "section:a", "Tiêu chuẩn đánh giá",
                                       content={"noiDung": "averageRevenue.totalRevenueMin: 4348000000"})
+            procurement.save_material(conn, "IB2600000001", "00", "section:b", "Nhân sự chủ chốt",
+                                      content={"noiDung": "isPersonnel: 0"})
         with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
             report = run_batch("--open-on", "2099-01-08")
         self.assertIn("1 trong 2 gói có tài liệu", report)
-        self.assertRegex(report, r"IB2600000001 +15/01/2099 +có số +thiếu +thiếu +thiếu +thiếu")
+        self.assertRegex(report, r"IB2600000001 +15/01/2099 +có số +thiếu +không cần +thiếu +thiếu")
         self.assertIn("Chương V.pdf · trang 1–2", report)
         self.assertNotIn("IB2600000002", report)
 

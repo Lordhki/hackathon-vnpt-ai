@@ -28,6 +28,8 @@ TOPICS = {
     "security": "Bảo đảm dự thầu",
     "documents": "Tài liệu và biểu mẫu",
 }
+# Web form lines by which the buyer says a condition does not apply.
+SWITCHED_OFF = {"personnel": "isPersonnel: 0"}
 TIMEOUT = 8
 READ_TIMEOUT = 30
 SCAN_LETTERS = 100
@@ -497,6 +499,11 @@ def evidence_items(notice, blocks):
         "documents": r"[^\n]*(?:tài liệu chứng minh|bằng cấp nhân sự|biên bản nghiệm thu|hồ sơ chứng minh)[^\n]*",
     }
     output = {topic: [] for topic in TOPICS}
+
+    def add(topic, material, page, location, text):
+        output[topic].append({"label": material["label"], "location": location, "page": page, "quote": text,
+                              "link": material_link(notice, material, page, location), "item_key": material["item_key"]})
+
     for material, page, location, content in blocks:
         for topic, pattern in rules.items():
             if topic == "personnel" and material["item_key"].startswith("section:") and "nhân sự" not in material["label"].lower():
@@ -505,9 +512,11 @@ def evidence_items(notice, blocks):
                 excerpt = " ".join(match[0].split())[:420]
                 if any(row["quote"] == excerpt for row in output[topic]) or len(output[topic]) >= 4:
                     continue
-                output[topic].append({"label": material["label"], "location": location, "page": page, "quote": excerpt,
-                                      "link": material_link(notice, material, page, location),
-                                      "item_key": material["item_key"]})
+                add(topic, material, page, location, excerpt)
+    for material, page, location, content in blocks:
+        for topic, line in SWITCHED_OFF.items():
+            if not output[topic] and location == "Webform" and line in map(str.strip, content.splitlines()):
+                add(topic, material, page, location, line)
     return output
 
 
@@ -527,6 +536,8 @@ def assess(notice, team):
                 minimum = recorded.pop()
         provided = team.get(field) if field else None
         state = "missing_source" if not items else "review"
+        if items and items[0]["quote"] == SWITCHED_OFF.get(key):
+            state = "not_required"
         if minimum is not None and provided is not None:
             state = "below" if provided < minimum else "value_met"
         elif minimum is not None:
