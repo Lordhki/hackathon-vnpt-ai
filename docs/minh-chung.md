@@ -25,7 +25,20 @@ Tiền luôn ghi bằng đồng. Ngày ghi dạng `2027-01-05`. Giấy không c�
 
 Tệp nhận PDF, DOCX, XLSX, PNG và JPG, tối đa 12 MB.
 
-Thứ tự thường dùng là thêm, gắn tệp, rồi xác nhận. Mỗi lệnh ghi trả về giấy tờ với `revision` mới, lệnh kế tiếp gửi lại số này. Sửa nội dung hoặc thay tệp thì phải xác nhận lại.
+Thứ tự thường dùng là thêm, gắn tệp, rồi xác nhận:
+
+```text
+POST /api/bid-workspace/proofs
+{"requirement": "personnel", "title": "Chứng nhận an toàn lao động (mô phỏng)", "holder": "Nguyễn Văn A", "valid_until": "2027-01-05"}
+
+PUT /api/bid-workspace/proofs/6/file?name=chung-nhan-an-toan.pdf&revision=1
+nội dung tệp
+
+PUT /api/bid-workspace/proofs/6/status
+{"status": "confirmed", "by": "Người rà (demo)", "revision": 2}
+```
+
+Mỗi lệnh ghi trả về giấy tờ với `revision` mới, lệnh kế tiếp gửi lại số này. Sửa nội dung hoặc thay tệp thì phải xác nhận lại. Bảng `bid_proof` được tạo khi lưu giấy tờ đầu tiên, nên mở web không làm đổi database chung.
 
 ### Một giấy tờ
 
@@ -127,6 +140,7 @@ Thành viên 1 chọn cách đầu tiên ngày 26/12/2026.
 
 ## Giới hạn
 
+- **Web chưa có màn hình nhập.** Tới khi có, điều kiện doanh thu và hợp đồng chỉ xác nhận được với giấy tờ nhập qua API, vì số tự khai không đủ.
 - **Chưa có đăng nhập.** API phục vụ một đội `demo`, tên người xác nhận là chữ tự gõ, và ai gọi được API đều mở được tệp. Chỉ dùng giấy tờ thật khi backend chạy trên máy cá nhân. Bảng đã có cột `team` để tách đội khi nhóm chốt cách đăng nhập.
 - **Người rà vẫn phải xem** hợp đồng có cùng loại việc không, chứng chỉ có đúng vị trí không và có đủ số người không.
 - **Năm tài chính** được hiểu là kết thúc ngày 31/12. Đội thành lập chưa đủ số năm gói yêu cầu được tính bình quân theo số năm đã có, phần này backend chưa làm.
