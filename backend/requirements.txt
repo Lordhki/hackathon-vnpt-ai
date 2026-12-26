@@ -6,3 +6,4 @@ pypdf
 python-dotenv
 httpx
 -r bidtwin/requirements.txt
+tzdata; sys_platform == "win32"

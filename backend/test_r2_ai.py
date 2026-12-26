@@ -2,6 +2,7 @@ import json
 import os
 import sqlite3
 import unittest
+from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
@@ -19,7 +20,7 @@ class ExplanationTests(unittest.TestCase):
         cls.folder = TemporaryDirectory()
         cls.addClassCleanup(cls.folder.cleanup)
         cls.db = Path(cls.folder.name) / "source.sqlite"
-        with sqlite3.connect(cls.db) as db:
+        with closing(sqlite3.connect(cls.db)) as db, db:
             db.execute("PRAGMA foreign_keys=ON")
             apply(db, 150)
         app = FastAPI()

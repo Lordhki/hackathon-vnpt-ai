@@ -2,20 +2,24 @@
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import unicodedata
-from datetime import datetime, timedelta
+from concurrent.futures import ThreadPoolExecutor
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from math import isfinite
 from statistics import quantiles
 from functools import lru_cache
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+import bid_proof
 from procurement import DATA, catalog_db, collection_file, list_notices, notice_detail, notice_material
 
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -27,7 +31,19 @@ TOPICS = {
     "security": "Bảo đảm dự thầu",
     "documents": "Tài liệu và biểu mẫu",
 }
+# The source publishes these codes without a legend. In the saved forms, 0 comes without a personnel table
+# and 1 comes with one, so 0 is shown as "not required" and a reviewer still has to confirm it.
+SWITCHED_OFF = {"personnel": "isPersonnel: 0"}
+# A person may confirm a condition only after leaving these states.
+UNPROVEN = ("below", "declared", "missing_profile")
 TIMEOUT = 8
+READ_TIMEOUT = 30
+SCAN_LETTERS = 100
+# Scanned pages read at the same time. Each one keeps a single core busy, so the computer stays usable.
+OCR_WORKERS = 4
+# e-GP prints this on every signed file, so it does not mean that the page itself has readable text.
+SIGNATURE = re.compile(r"Nội dung được ký số bởi:.{0,400}?Thời gian ký:[\d\s:-]*", re.S)
+UNREADABLE = (OSError, subprocess.SubprocessError, BadZipFile, KeyError, ValueError, ElementTree.ParseError)
 OFFICE_ENTRY_LIMIT = 4 * 1024 * 1024
 MAX_UPLOAD = 12 * 1024 * 1024
 DEMO_REVIEWER = "Người duyệt nội bộ (demo)"
@@ -134,6 +150,8 @@ def save_review(code, version, fingerprint, decision, note, *, expected=None, ch
             raise ValueError("Quyết định đã được cập nhật. Tải lại trước khi lưu.")
         if snapshot and snapshot["profile_revision"] != fingerprint_for(read_profile(conn)):
             raise ValueError("Hồ sơ năng lực đã được cập nhật. Tải lại trước khi lưu.")
+        if snapshot and any(bid_proof.moved(conn, row["proofs"]) for row in snapshot["requirements"]):
+            raise ValueError("Minh chứng đã được cập nhật. Tải lại trước khi lưu.")
         if snapshot:
             checks = dict(conn.execute("""SELECT requirement, note FROM bid_requirement_check
                 WHERE code=? AND version=? AND fingerprint=?""",
@@ -163,17 +181,25 @@ def add_case(code, version):
         conn.execute("INSERT OR IGNORE INTO bid_case(code, version) VALUES (?, ?)", (code, version))
 
 
+def proofs_changed(requirements, proofs, closing):
+    """Whether a saved decision would now rest on other proof. Decisions from before there was any proof are left alone."""
+    return any(bid_proof.used(row["proofs"]) != bid_proof.used(bid_proof.matched(row["key"], proofs, row["need"], closing))
+               for row in requirements if row.get("need") is not None)
+
+
 def case_queue():
     with catalog_db() as conn:
         workspace_tables(conn)
         team_revision = fingerprint_for(read_profile(conn))
         rows = conn.execute("""SELECT tracked.code, tracked.version, r.decision
             , json_extract(h.payload, '$.basis.profile_revision') AS reviewed_profile
+            , json_extract(h.payload, '$.basis.requirements') AS reviewed_requirements
             FROM (SELECT code, version FROM bid_case UNION SELECT code, version FROM bid_review) tracked
             LEFT JOIN bid_review r USING (code, version)
             LEFT JOIN bid_review_history h ON (h.code, h.version, h.reviewed_at) = (r.code, r.version, r.updated_at)
             ORDER BY tracked.code, tracked.version""").fetchall()
         tasks = conn.execute("""SELECT * FROM bid_task ORDER BY due_on IS NULL, due_on, requirement""").fetchall()
+    proofs = bid_proof.listed()
     by_case = {}
     for task in tasks:
         by_case.setdefault((task["code"], task["version"]), []).append(dict(task))
@@ -185,7 +211,9 @@ def case_queue():
             items.append({"code": code, "version": version, "decision": row["decision"],
                           "name": notice["name"], "closes_at": notice["closes_at"],
                           "budget": notice.get("price") if notice.get("price_unit") == "VND" else None,
-                          "profile_changed": bool(row["decision"] and row["reviewed_profile"] != team_revision),
+                          "profile_changed": bool(row["decision"] and (
+                              row["reviewed_profile"] != team_revision
+                              or proofs_changed(json.loads(row["reviewed_requirements"] or "[]"), proofs, closing_day(notice)))),
                           "newer_saved": notice["saved_versions"][0]["version"] != version,
                           "tasks": by_case.get((code, version), [])})
     return {"items": items, "today": datetime.now(VIETNAM).date().isoformat()}
@@ -235,14 +263,15 @@ def requirement_checks(code, version, fingerprint):
             WHERE code=? AND version=? AND fingerprint=?""", (code, version, fingerprint)).fetchall())
 
 
-def save_requirement_check(code, version, key, fingerprint, note, expected, team_revision):
+def save_requirement_check(code, version, key, fingerprint, note, expected, team_revision, proofs=()):
     with catalog_db() as conn:
         workspace_tables(conn)
         conn.execute("BEGIN IMMEDIATE")
         current = conn.execute("""SELECT note FROM bid_requirement_check
             WHERE code=? AND version=? AND requirement=? AND fingerprint=?""",
             (code, version, key, fingerprint)).fetchone()
-        if (current["note"] if current else "") != expected or fingerprint_for(read_profile(conn)) != team_revision:
+        if (current["note"] if current else "") != expected or fingerprint_for(read_profile(conn)) != team_revision \
+                or bid_proof.moved(conn, proofs):
             raise ValueError("Căn cứ đã thay đổi. Tải lại trước khi lưu xác nhận.")
         conn.execute("INSERT OR REPLACE INTO bid_requirement_check VALUES (?, ?, ?, ?, ?)",
                      (code, version, key, fingerprint, note))
@@ -351,39 +380,91 @@ def office_blocks(path):
         return result
 
 
-def ocr_page(path, page):
+class Part(NamedTuple):
+    """One readable piece of a saved file: a PDF page, a Word body or an Excel sheet."""
+    location: str
+    text: str
+    page: int | None = None
+    method: str = "text"
+
+
+def needs_ocr(part):
+    """A scanned page has no text besides a page number or a digital signature stamp."""
+    return (part.page is not None and part.method != "ocr"
+            and len("".join(SIGNATURE.sub("", part.text).split())) < SCAN_LETTERS)
+
+
+def page_ranges(pages):
+    ranges = []
+    for page in pages:
+        if ranges and page == ranges[-1][1] + 1:
+            ranges[-1][1] = page
+        else:
+            ranges.append([page, page])
+    return ", ".join(str(first) if first == last else f"{first}–{last}" for first, last in ranges)
+
+
+def ocr_page(path, page, timeout=TIMEOUT):
     model_dir = DATA / "sourcing" / "tessdata"
     language = ["--tessdata-dir", str(model_dir)] if (model_dir / "vie.traineddata").is_file() else []
     with TemporaryDirectory(prefix="bidsphere-ocr-") as temp:
         png = Path(temp) / "page"
         subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", "150", "-singlefile",
-                        "-png", str(path), str(png)], capture_output=True, check=True, timeout=TIMEOUT)
+                        "-png", str(path), str(png)], capture_output=True, check=True, timeout=timeout)
         process = subprocess.run(["tesseract", str(png.with_suffix(".png")), "stdout", "-l", "vie",
-                                  *language], capture_output=True, check=True, timeout=TIMEOUT)
+                                  *language], capture_output=True, check=True, timeout=timeout,
+                                 env={**os.environ, "OMP_THREAD_LIMIT": "1"})
         return process.stdout.decode("utf-8", "replace")
 
 
+def recognize(path, part, timeout):
+    """Read a scanned page from its image. It stays as it was when a tool is missing or fails."""
+    try:
+        text = ocr_page(path, part.page, timeout)
+    except (OSError, subprocess.SubprocessError):
+        return part
+    return Part(f"OCR trang {part.page}", text if text.strip() else part.text, part.page, "ocr")
+
+
 @lru_cache(maxsize=64)
-def read_saved(path, modified_ns, size):
+def read_saved(path, modified_ns, size, ocr_pages=2, ocr_timeout=TIMEOUT):
+    """Read a saved file to the end. OCR is slow, so a web request only tries the first two pages."""
     if path.suffix != ".pdf":
-        return office_blocks(path)
+        return [Part(*block) for block in office_blocks(path)]
     process = subprocess.run(
-        ["pdftotext", "-f", "1", "-l", "40", "-layout", str(path), "-"],
-        capture_output=True, check=True, timeout=TIMEOUT,
+        ["pdftotext", "-layout", "-enc", "UTF-8", "-eol", "unix", str(path), "-"],
+        capture_output=True, check=True, timeout=READ_TIMEOUT,
     )
     pages = process.stdout.decode("utf-8", "replace").split("\f")
     if pages and not pages[-1].strip():
         pages.pop()
-    parts = []
-    for index, text in enumerate(pages, 1):
-        if text.strip():
-            parts.append((f"PDF trang {index}", text))
-        elif index <= 2:
-            try:
-                parts.append((f"OCR trang {index}", ocr_page(path, index)))
-            except (OSError, subprocess.SubprocessError):
-                continue
+    parts = [Part(f"PDF trang {page}", text, page) for page, text in enumerate(pages, 1)]
+    scanned = [part for part in parts if needs_ocr(part) and (ocr_pages is None or part.page <= ocr_pages)]
+    with ThreadPoolExecutor(OCR_WORKERS) as pool:
+        for part in pool.map(lambda part: recognize(path, part, ocr_timeout), scanned):
+            parts[part.page - 1] = part
     return parts
+
+
+def save_parts(conn, file_path, parts):
+    """Keep the text of one file. The table appears with the first batch run, not when a page is opened."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS document_page (
+        file_path TEXT NOT NULL, position INTEGER NOT NULL, page INTEGER, location TEXT NOT NULL,
+        method TEXT NOT NULL CHECK(method IN ('text', 'ocr')), content TEXT NOT NULL,
+        PRIMARY KEY(file_path, position))""")
+    conn.execute("DELETE FROM document_page WHERE file_path=?", (file_path,))
+    conn.executemany("INSERT INTO document_page VALUES (?, ?, ?, ?, ?, ?)",
+                     [(file_path, position, part.page, part.location, part.method, part.text)
+                      for position, part in enumerate(parts, 1)])
+
+
+def stored_parts(file_path):
+    with catalog_db() as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='document_page'").fetchone():
+            return []
+        rows = conn.execute("""SELECT location, content, page, method FROM document_page
+            WHERE file_path=? ORDER BY position""", (file_path,)).fetchall()
+    return [Part(*row) for row in rows]
 
 
 def source_blocks(notice):
@@ -411,23 +492,31 @@ def source_blocks(notice):
         seen_paths.add(stored["file_path"])
         try:
             stat = path.stat()
-            parts = [(location, content) for location, content in read_saved(path, stat.st_mtime_ns, stat.st_size)
-                     if content.strip()]
-        except (OSError, subprocess.SubprocessError, BadZipFile, KeyError, ValueError, ElementTree.ParseError):
+            parts = stored_parts(stored["file_path"]) or read_saved(path, stat.st_mtime_ns, stat.st_size)
+        except UNREADABLE:
             notes.append(f"{material['label']} · chưa đọc được định dạng hoặc vượt giới hạn xử lý")
             continue
-        if not parts:
-            notes.append(f"{material['label']} · không có lớp chữ đọc được, cần OCR")
-        for location, content in parts:
-            page_match = re.fullmatch(r"(?:PDF|OCR) trang (\d+)", location)
-            page = int(page_match[1]) if page_match else None
-            blocks.append((material, page, location, content[:80_000]))
+        scanned = [part.page for part in parts if needs_ocr(part)]
+        if scanned:
+            notes.append(f"{material['label']} · trang {page_ranges(scanned)} không có hoặc rất ít chữ, cần OCR")
+        elif not any(part.text.strip() for part in parts):
+            notes.append(f"{material['label']} · không có chữ đọc được")
+        blocks.extend((material, part.page, part.location, part.text[:80_000]) for part in parts if part.text.strip())
     return blocks, notes
 
 
 def amount(text):
     match = re.search(r"(\d{1,3}(?:[., ]\d{3})+|\d{5,})", text)
     return int(re.sub(r"\D", "", match[1])) if match else None
+
+
+def material_link(notice, material, page, location):
+    base = "/api/procurement/notices/" + "/".join(quote(value, safe="") for value in (
+        notice["code"], notice["version"], "materials", material["item_key"]))
+    query = "?saved_only=true" if notice.get("saved_only") else ""
+    if location == "Webform" or not material["downloaded"]:
+        return base + "/content" + query
+    return base + "/file" + query + (f"#page={page}" if page else "")
 
 
 def evidence_items(notice, blocks):
@@ -439,6 +528,11 @@ def evidence_items(notice, blocks):
         "documents": r"[^\n]*(?:tài liệu chứng minh|bằng cấp nhân sự|biên bản nghiệm thu|hồ sơ chứng minh)[^\n]*",
     }
     output = {topic: [] for topic in TOPICS}
+
+    def add(topic, material, page, location, text):
+        output[topic].append({"label": material["label"], "location": location, "page": page, "quote": text,
+                              "link": material_link(notice, material, page, location), "item_key": material["item_key"]})
+
     for material, page, location, content in blocks:
         for topic, pattern in rules.items():
             if topic == "personnel" and material["item_key"].startswith("section:") and "nhân sự" not in material["label"].lower():
@@ -447,21 +541,39 @@ def evidence_items(notice, blocks):
                 excerpt = " ".join(match[0].split())[:420]
                 if any(row["quote"] == excerpt for row in output[topic]) or len(output[topic]) >= 4:
                     continue
-                item = material["item_key"]
-                base = f"/api/procurement/notices/{quote(notice['code'], safe='')}/{quote(notice['version'], safe='')}/materials/{quote(item, safe='')}"
-                query = "?saved_only=true" if notice.get("saved_only") else ""
-                use_file = material["downloaded"] and location != "Webform"
-                link = base + ("/file" if use_file else "/content") + query
-                if use_file and page and location.startswith(("PDF", "OCR")):
-                    link += f"#page={page}"
-                output[topic].append({"label": material["label"], "location": location, "page": page, "quote": excerpt,
-                                      "link": link, "item_key": item})
+                add(topic, material, page, location, excerpt)
+    for material, page, location, content in blocks:
+        for topic, line in SWITCHED_OFF.items():
+            if not output[topic] and location == "Webform" and line in map(str.strip, content.splitlines()):
+                add(topic, material, page, location, line)
     return output
+
+
+def form_number(blocks, name, low, high):
+    """A whole number that the webform states once. None when it is absent, out of range or differs between lots."""
+    found = {int(value) for _, _, location, text in blocks if location == "Webform"
+             for value in re.findall(rf"^\s*{re.escape(name)}:\s*(\d{{1,4}})\s*$", text, re.M)}
+    value = found.pop() if len(found) == 1 else 0
+    return value if low <= value <= high else None
+
+
+def proof_need(key, blocks, closing, minimum):
+    """Which proof one tender accepts: the years of the reports, or the first year and the value of a contract.
+
+    Three years are assumed when the form gives no number, and "stated" tells the reader so.
+    """
+    if key == "revenue":
+        count = form_number(blocks, "averageRevenue.revenueYear", 1, 10)
+        return {"years": bid_proof.report_years(closing, count or 3) if closing else [], "stated": count is not None}
+    if key == "contract":
+        return {"since": form_number(blocks, "contractExperience.experienceYear", 1990, 2100), "minimum": minimum}
+    return {}
 
 
 def assess(notice, team):
     blocks, notes = source_blocks(notice)
     evidence = evidence_items(notice, blocks)
+    proofs, closing = bid_proof.listed(), closing_day(notice)
     requirements = []
     for key, label in TOPICS.items():
         items = evidence[key]
@@ -475,17 +587,27 @@ def assess(notice, team):
                 minimum = recorded.pop()
         provided = team.get(field) if field else None
         state = "missing_source" if not items else "review"
-        if minimum is not None and provided is not None:
-            state = "below" if provided < minimum else "value_met"
-        elif minimum is not None:
-            state = "missing_profile"
-        requirements.append({"key": key, "label": label, "state": state, "minimum": minimum,
-                             "provided": provided, "sources": items})
+        if items and items[0]["quote"] == SWITCHED_OFF.get(key):
+            state = "not_required"
+        row = {"key": key, "label": label, "state": state, "minimum": minimum, "provided": provided,
+               "provided_by": None if provided is None else "profile", "sources": items, "need": None, "proofs": [], "gap": ""}
+        if key in bid_proof.NEEDED and state == "review":
+            row["need"] = proof_need(key, blocks, closing, minimum)
+            row["proofs"] = bid_proof.matched(key, proofs, row["need"], closing)
+            # Without a threshold or a table of positions, only a person can tell whether the condition applies.
+            positions = key == "personnel" and any(source["quote"].startswith("Table[") for source in items)
+            if minimum is not None or positions:
+                row.update(bid_proof.verdict(key, row["proofs"], row["need"], minimum, provided))
+        requirements.append(row)
     profile_revision = team["revision"]
     underlying = [{"key": row["key"], "state": row["state"], "minimum": row["minimum"],
                    "provided": row["provided"], "sources": [
                        {key: source[key] for key in ("item_key", "quote", "location", "page")} for source in row["sources"]
                    ]} for row in requirements]
+    for entry, row in zip(underlying, requirements):
+        # Added only when present, so decisions saved before the team had any proof keep their fingerprint.
+        if bid_proof.used(row["proofs"]):
+            entry["proofs"] = bid_proof.used(row["proofs"])
     base_fingerprint = fingerprint_for([profile_revision, underlying, notice["closes_at"]])
     checks = requirement_checks(notice["code"], notice["version"], base_fingerprint)
     for row in requirements:
@@ -496,7 +618,7 @@ def assess(notice, team):
     newer = next(iter(notice.get("saved_versions", ())), {}).get("version")
     newer_saved = bool(newer and newer != notice["version"])
     go_available = bool(eligibility == "open" and not newer_saved and notice["version"] != "unknown"
-                        and all(row["confirmation"] and row["sources"] and row["state"] not in ("below", "missing_profile")
+                        and all(row["confirmation"] and row["sources"] and row["state"] not in UNPROVEN
                                 for row in requirements))
     state = "no_go" if any(row["state"] == "below" for row in requirements) else "review"
     return {"requirements": requirements, "suggestion": state, "fingerprint": fingerprint,
@@ -510,19 +632,36 @@ def assess(notice, team):
                       "award": notice.get("award_price"), "award_unit": notice.get("award_price_unit"),
                       "history": pricing_history(notice)}}
 
+def deadline(notice):
+    """Closing time with its time zone, or None when the source gives no exact time."""
+    value = notice["closes_at"]
+    if not value or len(value) <= 10:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=VIETNAM)
+
+
+def closing_day(notice):
+    """Closing date in Vietnam. Unlike deadline(), a source that gives only the date is enough."""
+    closes = deadline(notice)
+    if closes:
+        return closes.astimezone(VIETNAM).date()
+    try:
+        return date.fromisoformat((notice["closes_at"] or "")[:10])
+    except ValueError:
+        return None
+
+
 def opening_status(notice):
     if notice["has_award"] or notice.get("canceled_at"):
         return "closed"
-    deadline = notice["closes_at"]
-    if not deadline or len(deadline) <= 10:
+    closes = deadline(notice)
+    if closes is None:
         return "unknown"
-    try:
-        parsed = datetime.fromisoformat(deadline)
-    except ValueError:
-        return "unknown"
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=VIETNAM)
-    return "open" if parsed > datetime.now(VIETNAM) else "closed"
+    return "open" if closes > datetime.now(VIETNAM) else "closed"
 
 def pricing_history(notice):
     """Reference ratios from single-lot results for the same identified organization."""

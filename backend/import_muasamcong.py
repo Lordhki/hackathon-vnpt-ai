@@ -20,6 +20,9 @@ PORTAL = f"https://{EGP_SOURCE}"
 SEARCH = f"{PORTAL}/o/egp-portal-home/services/smart/search"
 PAGE_SIZE = 5
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
+# e-GP can select a legacy DHE group. Offer modern ECDHE suites for TLS 1.2.
+TLS = ssl.create_default_context()
+TLS.set_ciphers("ECDHE+AESGCM")
 NOTICE_CODE = re.compile(r"IB\d{10}")
 VERSION = re.compile(r"\d{1,4}")
 SECTORS = {"HH": "Hàng hóa", "XL": "Xây lắp", "TV": "Tư vấn", "PTV": "Phi tư vấn"}
@@ -74,7 +77,7 @@ def fetch_page(keyword, page_number, delay):
     request = search_request(keyword, page_number)
     for attempt in range(3):
         try:
-            with urlopen(request, timeout=20) as response:
+            with urlopen(request, timeout=20, context=TLS) as response:
                 result = json.load(response)
             page = result.get("page") if isinstance(result, dict) else None
             if (not isinstance(page, dict) or not isinstance(page.get("content"), list)

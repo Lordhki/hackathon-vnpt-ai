@@ -1,4 +1,5 @@
 import io
+import ssl
 import unittest
 from http.client import IncompleteRead
 from pathlib import Path
@@ -81,7 +82,7 @@ class WorkspaceFlowTests(unittest.IsolatedAsyncioTestCase):
             await client.put("/api/bid-workspace/profile", json={"revenue_vnd": 3000000000, "similar_vnd": 2000000000})
             updated = (await client.get(root + "/analysis")).json()
             self.assertEqual(updated["suggestion"], "no_go")
-            self.assertEqual(updated["requirements"][1]["state"], "value_met")
+            self.assertEqual(updated["requirements"][1]["state"], "declared")
             note = {"decision": "no_go", "note": "Thiếu doanh thu."}
             stale = await client.put(root + "/review", json={**note, "fingerprint": initial["fingerprint"]})
             self.assertEqual(stale.status_code, 409)
@@ -113,6 +114,30 @@ class WorkspaceFlowTests(unittest.IsolatedAsyncioTestCase):
                 source = analysis["requirements"][-1]["sources"][0]
                 self.assertIn("Tệp người dùng cung cấp", source["label"])
                 self.assertEqual((await client.get(source["link"])).status_code, 200)
+
+    def test_condition_switched_off_by_the_buyer_is_not_reported_as_missing(self):
+        code = "IB2600000003"
+        row = {"code": code, "name": "Gói thử", "sector": "Hàng hóa", "published_on": "2026-12-26", "source_url": None,
+               "raw": {"priceUnit": "VND", "closeDate": "2099-12-31T09:00:00"}}
+
+        def personnel(*sections):
+            with procurement.catalog_db() as conn:
+                procurement.save_notice(conn, row, "00")
+                for number, (label, text) in enumerate(sections):
+                    procurement.save_material(conn, code, "00", f"section:{number}", label, content={"noiDung": text})
+            notice = procurement.notice_detail(code, "00", saved_only=True)
+            result = bid_workspace.assess(notice, bid_workspace.profile())
+            return next(item for item in result["requirements"] if item["key"] == "personnel"), result
+
+        form = "Mục 2.2. Tiêu chuẩn đánh giá về nhân sự chủ chốt"
+        self.assertEqual(personnel((form, "isPersonnel: 1"))[0]["state"], "missing_source")
+        found, result = personnel((form, "isPersonnel: 0"))
+        self.assertEqual(found["state"], "not_required")
+        self.assertEqual([source["quote"] for source in found["sources"]], ["isPersonnel: 0"])
+        self.assertFalse(result["go_available"], "Người duyệt vẫn phải xác nhận")
+        # When another document does ask for key personnel, a person has to look.
+        found, _ = personnel((form, "isPersonnel: 0"), ("Chương V. Nhân sự", "Nhân sự chủ chốt: 02 kỹ thuật viên"))
+        self.assertEqual(found["state"], "review")
 
     def test_price_range_requires_comparable_verified_results(self):
         current = {"code": "IB2600000009", "sector": "Hàng hóa", "price": 100000000,
@@ -151,6 +176,16 @@ class WorkspaceFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(page["currentPage"], 2)
         self.assertEqual(request.call_count, 2)
         sleep.assert_called_once_with(15)
+
+    def test_search_offers_only_modern_key_exchange_and_checks_the_certificate(self):
+        page = io.BytesIO(b'{"page":{"currentPage":0,"content":[],"totalPages":1}}')
+        with patch.object(import_muasamcong, "urlopen", return_value=page) as request:
+            import_muasamcong.fetch_page("", 0, 4)
+        tls = request.call_args.kwargs.get("context")
+        self.assertIsInstance(tls, ssl.SSLContext)
+        self.assertEqual([suite["name"] for suite in tls.get_ciphers() if suite["name"].startswith("DHE-")], [])
+        self.assertEqual(tls.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(tls.check_hostname)
 
     def test_import_skips_complete_versions_and_enriches_without_erasing(self):
         row = {"type": "es-notify-contractor", "notifyNo": "IB2600000001", "notifyVersion": "00",

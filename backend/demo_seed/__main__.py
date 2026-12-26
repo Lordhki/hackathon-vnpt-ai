@@ -51,7 +51,7 @@ def validate(db, size):
 def apply(db, size):
     # executescript would commit pending writes. Keep schema, files and rows atomic.
     db.execute("BEGIN IMMEDIATE")
-    for statement in (HERE / "schema.sql").read_text().split(";"):
+    for statement in (HERE / "schema.sql").read_text(encoding="utf-8").split(";"):
         if statement.strip():
             db.execute(statement)
     batch = db.execute("SELECT size FROM demo2_batch WHERE id=?", (BATCH,)).fetchone()

@@ -6,8 +6,8 @@ from pathlib import Path
 from engine import TENDERS, choose, extract
 
 DATA = Path(__file__).resolve().parents[1] / "data"
-sources = json.loads((DATA / "sources.json").read_text())
-answers = json.loads((DATA / "answers.json").read_text())
+sources = json.loads((DATA / "sources.json").read_text(encoding="utf-8"))
+answers = json.loads((DATA / "answers.json").read_text(encoding="utf-8"))
 reading = []
 for split, expected in answers.items():
     source = sources[split]
@@ -22,8 +22,8 @@ for split, expected in answers.items():
         predictions=list(actual.values()), answers=expected,
     ))
 
-public_catalog = json.loads((DATA / "public_tenders.json").read_text())
-public_answers = json.loads((DATA / "public_tender_answers.json").read_text())
+public_catalog = json.loads((DATA / "public_tenders.json").read_text(encoding="utf-8"))
+public_answers = json.loads((DATA / "public_tender_answers.json").read_text(encoding="utf-8"))
 public_reading = []
 for source in public_catalog:
     expected = public_answers[source["id"]]
@@ -49,7 +49,7 @@ for switches in itertools.product((0, 1), repeat=4):
     capital = sum(v * s for v, s in zip((700, 1200, 400, 1000), switches))
     value = sum(v * s for v, s in zip((4200, 6800, 3100, 5600), switches))
     rows.append(dict(ids=ids, hours=hours, capital=capital, value=value))
-with (DATA / "combinations.csv").open("w", newline="") as stream:
+with (DATA / "combinations.csv").open("w", newline="", encoding="utf-8") as stream:
     writer = csv.DictWriter(stream, fieldnames=["ids", "hours", "capital", "value"], lineterminator="\n")
     writer.writeheader()
     writer.writerows(rows)
@@ -75,7 +75,7 @@ for code, hours, capital, excluded, expected_optimal, expected_baseline in cases
                           violations=violations, passed=passed, **result))
 
 report = dict(reading=reading, publicReading=public_reading, portfolio=portfolio)
-(DATA / "benchmark.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+(DATA / "benchmark.json").write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print("BidChain:", [(row["split"], row["correct"], row["expected"], row["pageCorrect"]) for row in reading])
 print("Hồ sơ CNTT:", [(row["id"], row["correct"], row["expected"], row["blankCorrect"]) for row in public_reading])
 print("BidTwin:", sum(row["passed"] for row in portfolio), "/", len(portfolio), "ca đạt")

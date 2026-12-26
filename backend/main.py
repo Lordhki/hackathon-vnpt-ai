@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, Field
 
+import bid_proof
 import bid_workspace
 from r2_core import router as core_router
 from r2_analysis import router as analysis_router
@@ -23,6 +24,9 @@ from engine import EVIDENCE, TENDERS, choose, extract
 from procurement import catalog_db, collection_file, list_notices, notice_detail, notice_material, save_material
 
 DATA = Path(__file__).resolve().parents[1] / "data"
+DOCUMENT_TYPES = {".pdf": b"%PDF-", ".docx": b"PK\x03\x04", ".xlsx": b"PK\x03\x04"}
+PROOF_TYPES = {**DOCUMENT_TYPES, ".png": b"\x89PNG\r\n\x1a\n", ".jpg": b"\xff\xd8\xff", ".jpeg": b"\xff\xd8\xff"}
+SHOWN_IN_BROWSER = {".pdf": "application/pdf", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg"}
 DB = Path(os.environ.get("BIDSPHERE_DB", DATA / "workspace.sqlite3"))
 app = FastAPI(title="BidSphere")
 for router in (core_router, analysis_router, ai_router, special_router):
@@ -87,7 +91,7 @@ def portfolio(budget: Budget):
 
 @app.get("/api/reference-pdf")
 def reference_pdf():
-    source = json.loads((DATA / "sources.json").read_text())["development"]
+    source = json.loads((DATA / "sources.json").read_text(encoding="utf-8"))["development"]
     path = DATA / source["file"]
     if not path.is_file():
         raise HTTPException(404, "Tệp PDF nguồn chưa được tải.")
@@ -95,7 +99,7 @@ def reference_pdf():
 
 
 def public_tenders():
-    return json.loads((DATA / "public_tenders.json").read_text())
+    return json.loads((DATA / "public_tenders.json").read_text(encoding="utf-8"))
 
 
 @app.get("/api/public-tenders")
@@ -130,7 +134,7 @@ def public_preview(tender_id: str, page: int):
 def reference_preview(page: int):
     if not 1 <= page <= 142:
         raise HTTPException(404, "Không tìm thấy trang tài liệu.")
-    path = DATA / json.loads((DATA / "sources.json").read_text())["development"]["file"]
+    path = DATA / json.loads((DATA / "sources.json").read_text(encoding="utf-8"))["development"]["file"]
     return preview_page(path, page)
 
 
@@ -155,7 +159,7 @@ def read_fields(path: Path):
 
 @app.get("/api/reading")
 def reading():
-    source = json.loads((DATA / "sources.json").read_text())["development"]
+    source = json.loads((DATA / "sources.json").read_text(encoding="utf-8"))["development"]
     fields = read_fields(DATA / source["file"])
     with closing(store()) as conn:
         edits = dict(conn.execute("SELECT key, value FROM readings"))
@@ -181,7 +185,7 @@ def benchmark():
     path = DATA / "benchmark.json"
     if not path.exists():
         raise HTTPException(404, "Chưa có lần chạy kiểm thử.")
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @app.get("/api/procurement/notices")
@@ -243,6 +247,15 @@ def procurement_content(code: str, version: str, item_key: str, saved_only: bool
     return {"text": text, "page": content.get("trang")}
 
 
+def saved_file_response(path, label):
+    label = Path(label).name
+    filename = label if label.lower().endswith(path.suffix) else label + path.suffix
+    media_type = SHOWN_IN_BROWSER.get(path.suffix)
+    return FileResponse(path, filename=filename, media_type=media_type or "application/octet-stream",
+                        content_disposition_type="inline" if media_type else "attachment",
+                        headers={"X-Content-Type-Options": "nosniff"})
+
+
 @app.get("/api/procurement/notices/{code}/{version}/materials/{item_key}/file")
 def procurement_file(code: str, version: str, item_key: str, saved_only: bool = False):
     result = notice_material(code, version, item_key, saved_only=saved_only)
@@ -251,12 +264,7 @@ def procurement_file(code: str, version: str, item_key: str, saved_only: bool = 
     path = collection_file(DATA, result["file_path"])
     if path is None:
         raise HTTPException(404, "Không tìm thấy bản tệp đã lưu.")
-    pdf = path.suffix == ".pdf"
-    label = Path(result["label"]).name
-    filename = label if label.lower().endswith(path.suffix) else label + path.suffix
-    return FileResponse(path, filename=filename, media_type="application/pdf" if pdf else "application/octet-stream",
-                        content_disposition_type="inline" if pdf else "attachment",
-                        headers={"X-Content-Type-Options": "nosniff"})
+    return saved_file_response(path, result["label"])
 
 
 class TeamProfile(BaseModel):
@@ -267,6 +275,24 @@ class TeamProfile(BaseModel):
     personnel: str = Field(default="", max_length=4000)
     documents: str = Field(default="", max_length=4000)
     revision: str | None = None
+
+
+class Proof(BaseModel):
+    requirement: Literal["revenue", "contract", "personnel"]
+    title: str = Field(max_length=200)
+    holder: str = Field(default="", max_length=150)
+    year: int | None = Field(default=None, ge=1990, le=2100)
+    value_vnd: int | None = Field(default=None, ge=0, le=10**15)
+    accepted_on: date | None = None
+    valid_until: date | None = None
+    no_expiry: bool = False
+    revision: int = Field(default=0, ge=0)
+
+
+class ProofStatus(BaseModel):
+    status: Literal["declared", "confirmed", "retired"]
+    by: str = Field(max_length=100)
+    revision: int = Field(ge=1)
 
 
 class BidDecision(BaseModel):
@@ -308,6 +334,53 @@ def update_bid_profile(body: TeamProfile):
         raise HTTPException(409, str(error)) from error
 
 
+def proof_result(action, *args, **options):
+    try:
+        return action(*args, **options)
+    except LookupError as error:
+        raise HTTPException(404, "Không tìm thấy minh chứng.") from error
+    except bid_proof.Invalid as error:
+        raise HTTPException(422, str(error)) from error
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from error
+
+
+@app.get("/api/bid-workspace/proofs")
+def proofs(retired: bool = False):
+    return {"items": bid_proof.listed(retired=retired)}
+
+
+@app.post("/api/bid-workspace/proofs")
+def add_proof(body: Proof):
+    return proof_result(bid_proof.save, body.model_dump())
+
+
+@app.put("/api/bid-workspace/proofs/{proof_id}")
+def change_proof(proof_id: int, body: Proof):
+    return proof_result(bid_proof.save, body.model_dump(), proof_id, body.revision)
+
+
+@app.put("/api/bid-workspace/proofs/{proof_id}/status")
+def change_proof_status(proof_id: int, body: ProofStatus):
+    return proof_result(bid_proof.set_status, proof_id, body.status, body.by, body.revision)
+
+
+@app.put("/api/bid-workspace/proofs/{proof_id}/file")
+async def attach_proof_file(proof_id: int, name: str, revision: int, request: Request):
+    proof_result(bid_proof.require_editable, proof_id, revision)
+    # A private paper must not land in data/collections, which the group commits with "git add -f".
+    label, _, target = await store_upload(request, name, "proofs", PROOF_TYPES)
+    return proof_result(bid_proof.attach, proof_id, label, target.relative_to(DATA).as_posix(), revision)
+
+
+@app.get("/api/bid-workspace/proofs/{proof_id}/file")
+def proof_file(proof_id: int):
+    saved = bid_proof.saved_file(proof_id)
+    if saved is None:
+        raise HTTPException(404, "Không tìm thấy tệp minh chứng.")
+    return saved_file_response(*saved)
+
+
 @app.get("/api/bid-workspace/cases")
 def bid_cases():
     return bid_workspace.case_queue()
@@ -338,11 +411,11 @@ def bid_requirement(code: str, version: str, key: str, body: BidRequirementCheck
     if body.fingerprint != analysis["base_fingerprint"]:
         raise HTTPException(409, "Căn cứ đã thay đổi. Tải lại trước khi lưu xác nhận.")
     row = next((row for row in analysis["requirements"] if row["key"] == key), None)
-    if not row or not row["sources"] or row["state"] in ("below", "missing_profile") or not body.note.strip():
+    if not row or not row["sources"] or row["state"] in bid_workspace.UNPROVEN or not body.note.strip():
         raise HTTPException(422, "Cần trích đoạn và minh chứng đủ trước khi xác nhận.")
     try:
         bid_workspace.save_requirement_check(code, version, key, body.fingerprint, body.note.strip(),
-                                             body.previous, analysis["profile_revision"])
+                                             body.previous, analysis["profile_revision"], row["proofs"])
     except ValueError as error:
         raise HTTPException(409, str(error)) from error
     return bid_analysis(code, version, saved_only=True)
@@ -363,6 +436,16 @@ def bid_analysis(code: str, version: str, saved_only: bool = False):
         result.update(name=notice["name"], closes_at=notice["closes_at"], tasks=bid_workspace.case_tasks(code, version),
                       review_history=bid_workspace.review_history(code, version))
     return result
+
+
+@app.get("/api/bid-workspace/{code}/{version}/pages")
+def bid_pages(code: str, version: str, saved_only: bool = False):
+    """Text of every saved document by page, each with a link back to its source."""
+    notice = procurement_notice(code, version, saved_only=saved_only)
+    blocks, notes = bid_workspace.source_blocks(notice)
+    return {"items": [{"item_key": material["item_key"], "label": material["label"], "page": page, "location": location,
+                       "link": bid_workspace.material_link(notice, material, page, location), "text": text}
+                      for material, page, location, text in blocks], "notes": notes}
 
 
 @app.put("/api/bid-workspace/{code}/{version}/review")
@@ -387,16 +470,14 @@ def bid_review(code: str, version: str, body: BidDecision, saved_only: bool = Fa
     return result
 
 
-@app.put("/api/bid-workspace/{code}/{version}/document")
-async def bid_document(code: str, version: str, name: str, request: Request):
-    # Resolve the exact visible version before writing any file.
-    notice = procurement_notice(code, version)
+async def store_upload(request, name, folder, signatures):
+    """Check an uploaded file and keep it under its SHA-256. Returns its label, size and path."""
     label = Path(name.strip()).name
     suffix = Path(label).suffix.lower()
-    signatures = {".pdf": b"%PDF-", ".docx": b"PK\x03\x04", ".xlsx": b"PK\x03\x04"}
     if not label or len(label) > 200 or suffix not in signatures:
-        raise HTTPException(422, "Chọn tệp PDF, DOCX hoặc XLSX.")
-    directory = DATA / "collections"
+        *others, last = (kind[1:].upper() for kind in signatures)
+        raise HTTPException(422, f"Chọn tệp {', '.join(others)} hoặc {last}.")
+    directory = DATA / folder
     directory.mkdir(exist_ok=True)
     with TemporaryDirectory(prefix=".upload-", dir=directory) as staged:
         path = Path(staged) / "upload"
@@ -420,10 +501,17 @@ async def bid_document(code: str, version: str, name: str, request: Request):
                     archive.getinfo(part)
             except (BadZipFile, KeyError):
                 raise HTTPException(422, "Tệp Office không có cấu trúc phù hợp.") from None
-        sha = digest.hexdigest()
-        target = directory / (sha + suffix)
+        target = directory / (digest.hexdigest() + suffix)
         path.replace(target)
+    return label, byte_count, target
+
+
+@app.put("/api/bid-workspace/{code}/{version}/document")
+async def bid_document(code: str, version: str, name: str, request: Request):
+    # Resolve the exact visible version before writing any file.
+    notice = procurement_notice(code, version)
+    label, byte_count, target = await store_upload(request, name, "collections", DOCUMENT_TYPES)
     with catalog_db() as conn:
-        save_material(conn, code, version, "attachment:upload:" + sha + suffix, "Tệp người dùng cung cấp · " + label,
-                      path=target.relative_to(DATA).as_posix(), digest=sha, source=notice["source"])
+        save_material(conn, code, version, "attachment:upload:" + target.name, "Tệp người dùng cung cấp · " + label,
+                      path=target.relative_to(DATA).as_posix(), digest=target.stem, source=notice["source"])
     return {"label": label, "size": byte_count}

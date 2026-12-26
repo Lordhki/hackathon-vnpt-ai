@@ -31,6 +31,15 @@ Mỗi lần chạy backend:
 backend/.venv/bin/uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
+Trên Windows, dùng PowerShell. `PYTHONUTF8` giúp đọc và in tiếng Việt đúng:
+
+```powershell
+uv venv backend/.venv --python 3.12
+uv pip install --python backend/.venv/Scripts/python.exe -r backend/requirements.txt
+$env:PYTHONUTF8 = "1"
+backend/.venv/Scripts/python.exe -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
 Mở [Swagger tại 127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) để kiểm tra backend. Backend dùng sẵn `data/workspace.sqlite3` và kho `data/collections/`. Cài Poppler (`pdftotext`, `pdftoppm`) khi cần đọc hoặc xem trước PDF. Để thử ghi với database riêng, thêm `BIDSPHERE_DB=data/workspace-local.sqlite3` trước lệnh khởi động sau khi tạo bản sao.
 
 ### Terminal 2 · Chạy frontend (FE)
@@ -50,7 +59,7 @@ Mở địa chỉ Vite in ra, mặc định là [127.0.0.1:5173/co-hoi](http://1
 - **Cơ hội** tìm, lọc và phân trang theo mã thông báo có trích đoạn hoặc tệp lưu. Bảng lấy một bản lưu đại diện mỗi mã và cho xem các bản lưu khác trong chi tiết.
 - **Chi tiết thông báo** mở tài liệu, nguồn và lịch sử. Chọn **Đưa vào rà soát** để lưu gói vào hàng đợi của đội.
 - **Không gian dự thầu** ưu tiên việc đang mở và quá hạn theo hạn nội bộ. Từ một việc, mở trực tiếp điều kiện, căn cứ và checklist. Trong mỗi gói, lưu quyết định kèm lý do và xem lịch sử.
-- **Hồ sơ năng lực** lưu năng lực khai báo dùng chung. **Danh mục dự kiến** chạy bộ mô phỏng A–D và hiển thị tập được chọn cùng giới hạn giờ, vốn và lý do từng gói.
+- **Hồ sơ năng lực** lưu năng lực khai báo dùng chung. Giấy tờ chứng minh năng lực được nhập qua API và so với ngày đóng thầu của từng gói. [Cách tính và API](docs/minh-chung.md) **Danh mục dự kiến** chạy bộ mô phỏng A–D và hiển thị tập được chọn cùng giới hạn giờ, vốn và lý do từng gói.
 
 Luồng chạy demo nội bộ cho một đội, với vai trò duyệt demo. Bộ đọc quy tắc trích điều kiện từ bản lưu và yêu cầu chuyên viên xác minh căn cứ. PDF ảnh có thể cần Tesseract tiếng Việt (`vie`). Thiết kế mở rộng nằm trong [đề cương proposal](docs/proposal-bidsphere.md).
 
@@ -75,7 +84,9 @@ python3 backend/import_muasamcong.py --keyword 'phần mềm' --since 2026-12-01
 python3 backend/import_muasamcong.py --keyword IB2500330837 --limit 1
 ```
 
-Script truy vấn tuần tự qua cổng e-GP, chờ mặc định 4 giây giữa các trang và xử lý `429` theo `Retry-After` khi có. Có thể đặt `--delay` từ 3 giây trở lên. `--since` và `--until` lọc các trang đã đọc theo ngày Việt Nam, vì vậy `--max-pages` có thể làm một lần nhập kết thúc trước khi tới ngày cần tìm. Mỗi trang hợp lệ được ghi riêng. Chạy lại cùng mã và phiên bản sẽ bỏ qua bản đã đủ dữ liệu và chỉ bổ sung các trường nguồn mới điền được. Nếu Python trong môi trường ảo báo lỗi TLS `DH_KEY_TOO_SMALL`, dùng Python hệ thống có thể kết nối và giữ nguyên xác thực TLS.
+Script truy vấn tuần tự qua cổng e-GP, chờ mặc định 4 giây giữa các trang và xử lý `429` theo `Retry-After` khi có. Có thể đặt `--delay` từ 3 giây trở lên. `--since` và `--until` lọc các trang đã đọc theo ngày Việt Nam, vì vậy `--max-pages` có thể làm một lần nhập kết thúc trước khi tới ngày cần tìm. Mỗi trang hợp lệ được ghi riêng. Chạy lại cùng mã và phiên bản sẽ bỏ qua bản đã đủ dữ liệu và chỉ bổ sung các trường nguồn mới điền được.
+
+Mỗi lần chạy bắt đầu lại từ thông báo mới nhất và mặc định dừng sau 20 phiên bản hoặc 15 trang (5 thông báo mỗi trang). Vì vậy chạy lại ngay thường báo 0 mới. Muốn lấy thêm, tăng cả `--limit` và `--max-pages`, ví dụ `--since 2026-12-19 --limit 2000 --max-pages 400`.
 
 ### Dữ liệu cho dashboard
 
@@ -99,10 +110,40 @@ backend/.venv/bin/python backend/import_dauthau.py --until 2026-12-25
 
 Bộ nhập mở trang OAuth và chờ cấp quyền đọc. Thông tin đăng nhập nằm trong phiên tiến trình. Mặc định tìm một trang cho mỗi lĩnh vực hàng hóa, xây lắp, tư vấn và phi tư vấn, rồi chọn tối đa 6 mã mới trên mỗi lĩnh vực. Kết quả phù hợp với mẫu kiểm thử, chưa đại diện cho toàn bộ thị trường. Ngày chặn mặc định là ngày hiện tại theo giờ Việt Nam. Có thể giảm cỡ mẫu bằng `--per-field 2` hoặc `--limit 4`.
 
-SQLite lưu danh mục, mục lục, nội dung phần đã đọc và trạng thái từng tệp theo nguồn, mã TBMT và phiên bản. Hàng chờ được lưu trước khi đọc hồ sơ. Tệp đã lấy được nằm trong `data/collections/` với tên theo SHA-256. Batch lấy các phần nhận diện là Chương III/V hoặc tiêu chuẩn/yêu cầu kỹ thuật (tối đa 8 trang mỗi phần), tối đa 3 tệp PDF/DOCX/XLSX có liên kết trực tiếp từ e-GP mỗi gói. Vẫn lưu liên kết cho các tệp ngoài phạm vi tải của batch.
+SQLite lưu danh mục, mục lục, nội dung phần đã đọc và trạng thái từng tệp theo nguồn, mã TBMT và phiên bản. Hàng chờ được lưu trước khi đọc hồ sơ. Tệp đã lấy được nằm trong `data/collections/` với tên theo SHA-256. Batch lấy các phần nhận diện là Chương II/III/V, tiêu chuẩn đánh giá, yêu cầu kỹ thuật hoặc yêu cầu hợp đồng tương tự (tối đa 8 trang mỗi phần), tối đa 3 tệp PDF/DOCX/XLSX có liên kết trực tiếp từ e-GP mỗi gói. Vẫn lưu liên kết cho các tệp ngoài phạm vi tải của batch.
 
+- `--code IB2600636833 IB2600644757` chỉ đọc hồ sơ của các mã đã có trong danh mục, theo thứ tự ghi, không gọi tìm kiếm. Theo [tài liệu API của DauThau.bid](https://dauthau.bid/tai-lieu-api) xem ngày 26/12/2026, gói Miễn phí có 30 lượt MCP mỗi tháng, đặt lại vào ngày 1. Mỗi lần tìm kiếm tính một lượt. Đọc hồ sơ tính một lượt cho mỗi gói thầu trong ngày, không kể số phần.
 - `--resume` đọc các mã còn chờ mà không truy vấn tìm kiếm. Cần cấp quyền OAuth cho phiên mới.
-- `--retry-files --code IB2600636833 --delay 4` thử lại các URL e-GP đã lưu của một gói, không dùng OAuth hoặc lượt MCP. Mỗi yêu cầu cách nhau ít nhất 4 giây. Bỏ `--code` để thử trên các thông báo đang hiển thị trong danh mục.
+- `--retry-files --code IB2600636833 --delay 4` tải mọi tệp còn thiếu của gói từ các URL e-GP đã lưu, không dùng OAuth hoặc lượt MCP. Chạy sau lệnh `--code` để có đủ tệp. Mỗi yêu cầu cách nhau ít nhất 4 giây. Bỏ `--code` để thử trên các thông báo đang hiển thị trong danh mục, tối đa 3 tệp mỗi gói.
 - `GET /api/procurement/notices?limit=30&offset=0` đọc danh mục và số liệu độ phủ. Có thể lọc bằng `sector`, `mode=online|offline` và `q` theo tên gói, mã hoặc bên mời thầu.
 - `GET /api/procurement/notices/{code}/{version}` đọc chi tiết và trạng thái tài liệu của phiên bản. API trả thông tin và liên kết nguồn. Màn chi tiết có thể đọc bản trích và mở tệp qua API cục bộ khi hồ sơ đã được lưu.
-- Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement test_bid_workspace`.
+- Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement test_bid_workspace test_bid_proof test_pdf_reading`.
+
+### Đọc trước tài liệu đã lưu
+
+```bash
+backend/.venv/bin/python backend/read_documents.py --open-on 2027-01-08
+```
+
+Lệnh đọc mọi tệp đã lưu tới trang cuối, ghi chữ theo trang vào bảng `document_page`, rồi in điều kiện tìm được của từng gói còn nhận hồ sơ vào ngày đã chọn. Khi chạy lại, lệnh chỉ mở tệp mới và tệp còn trang chưa có chữ. Thêm `--again` để đọc lại tất cả. Lệnh ghi vào database đang dùng, nên hãy trỏ `BIDSPHERE_DB` tới bản sao khi chạy thử. Phần bóc tách lấy chữ qua [API theo trang](docs/chu-theo-trang.md).
+
+Trang scan cần `pdftoppm`, Tesseract và [dữ liệu tiếng Việt](https://github.com/tesseract-ocr/tessdata_fast) đặt trong `data/sourcing/tessdata/`. Khi thiếu, lệnh vẫn chạy và ghi rõ trang nào cần OCR. Mỗi trang scan mất khoảng 3 giây, lệnh đọc tối đa 4 trang cùng lúc.
+
+Cài trên Windows:
+
+```powershell
+winget install oschwartz10612.Poppler
+winget install UB-Mannheim.TesseractOCR
+New-Item -ItemType Directory -Force data/sourcing/tessdata
+Invoke-WebRequest https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/vie.traineddata -OutFile data/sourcing/tessdata/vie.traineddata
+```
+
+Sau đó mở cửa sổ PowerShell mới để Windows nhận Poppler. Bộ cài Tesseract không tự thêm vào `PATH`, nên mỗi cửa sổ cần chạy thêm:
+
+```powershell
+$env:PATH += ";C:\Program Files\Tesseract-OCR"
+```
+
+### PDF mẫu
+
+`backend/fetch_public_tenders.py` tải các PDF công khai mà `/api/public-tenders` và `/api/benchmark` đọc vào `data/`. Git bỏ qua các tệp này nên mỗi máy cần chạy lệnh một lần.

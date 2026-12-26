@@ -60,7 +60,11 @@ Hồ sơ năng lực            Doanh nghiệp · Bản đang dùng · Lần xá
 
 ## Đã chạy trên API hiện có
 
-Bố cục 60/40 đặt thông tin và giá trị khai báo bên trái, ghi chú minh chứng bên phải. Tablet và mobile đọc form trước. Doanh thu bằng 0 và doanh thu chưa khai có thể phân biệt ngay trong form. Ca lưu gửi revision hiện tại, giữ bản sửa khi API trả 409 và yêu cầu xác nhận trước khi bỏ nội dung để tải lại. Thử tải lại sau khi lưu để kiểm dữ liệu còn nguyên. Cần hợp đồng riêng cho tệp minh chứng, hiệu lực từng mục và phiên bản được chọn để tạo gợi ý.
+Bố cục 60/40 đặt thông tin và giá trị khai báo bên trái, ghi chú minh chứng bên phải. Tablet và mobile đọc form trước. Doanh thu bằng 0 và doanh thu chưa khai có thể phân biệt ngay trong form. Ca lưu gửi revision hiện tại, giữ bản sửa khi API trả 409 và yêu cầu xác nhận trước khi bỏ nội dung để tải lại. Thử tải lại sau khi lưu để kiểm dữ liệu còn nguyên. Tệp minh chứng và hiệu lực từng mục đã có API, xem phần ngay dưới. Phiên bản được chọn để tạo gợi ý cần hợp đồng riêng.
+
+### API minh chứng · 26/12/2026
+
+Backend lưu báo cáo tài chính từng năm, hợp đồng tương tự và chứng chỉ nhân sự, mỗi giấy có tệp, người xác nhận và một trong các trạng thái **đã khai báo**, **đã xác minh**, **cần bổ sung**, **hết hiệu lực**, **ngừng dùng**. Khối minh chứng 40% của trang này chưa nối với API. [Trường dữ liệu, ví dụ khi có, trống, lỗi và cách tính](../../../../docs/minh-chung.md)
 
 ## Đề xuất giao diện và biểu đồ · 25/12/2026
 

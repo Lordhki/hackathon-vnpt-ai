@@ -93,7 +93,7 @@ class DemoSeedTest(unittest.TestCase):
                         (Path(tmp) / name).read_bytes(),
                         (seed.FIXTURES / name).read_bytes(),
                     )
-            self.assertIn("TC01", (Path(tmp) / "DEMO2-0001-01-HSMT.html").read_text())
+            self.assertIn("TC01", (Path(tmp) / "DEMO2-0001-01-HSMT.html").read_text(encoding="utf-8"))
             with db:
                 db.execute("DELETE FROM demo2_batch WHERE id=?", (seed.BATCH,))
             for table in expected:

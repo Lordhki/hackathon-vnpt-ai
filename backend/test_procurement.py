@@ -1,9 +1,11 @@
+import json
+import sys
 import unittest
 from datetime import date
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 
@@ -12,7 +14,7 @@ import procurement
 from procurement_decision import decision_fields
 from import_dauthau import ImportQuotaError, candidate, discover, import_notice
 from import_muasamcong import normalize
-from main import app
+from main import DATA, app
 
 
 class ProcurementTests(unittest.IsolatedAsyncioTestCase):
@@ -163,6 +165,11 @@ class ProcurementTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.get(f"/api/procurement/notices/{code}/01")).status_code, 404)
             self.assertEqual((await client.get("/api/public-tenders")).status_code, 200)
 
+    async def test_saved_json_is_served_as_utf8(self):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            result = await client.get("/api/benchmark")
+        self.assertEqual(result.json(), json.loads((DATA / "benchmark.json").read_bytes()))
+
     async def test_download_rejects_html_and_redirect(self):
         url = "https://muasamcong.mof.gov.vn/file"
         for response, error in (
@@ -237,6 +244,111 @@ Kiểm thử
             {"key": "winner", "value": "Công ty TNHH Kiểm thử", "page": 2},
             {"key": "price", "value": 4723000, "page": 2},
         ])
+
+    async def test_chosen_codes_are_read_in_order_without_spending_a_search(self):
+        with procurement.catalog_db() as conn:
+            for code, version in (("IB2600000001", "00"), ("IB2600000002", "00"), ("IB2600000003", "00"),
+                                  ("IB2600000003", "01")):
+                row = {"code": code, "name": code, "published_on": "2026-12-25", "sector": "Hàng hóa",
+                       "source_url": None, "raw": {"closeDate": "2027-01-15T09:00:00"}}
+                procurement.save_notice(conn, row, version, source=procurement.EGP_SOURCE)
+        calls = []
+
+        class Session:
+            async def list_tools(self):
+                return SimpleNamespace(tools=[SimpleNamespace(name="noi_dung_hsmt", inputSchema={})])
+
+            async def call_tool(self, name, params):
+                calls.append((name, params["ma"]))
+                version = "01" if params["ma"] == "IB2600000003" else "00"
+                return SimpleNamespace(isError=False, content=[], structuredContent={
+                    "goiThau": {"ma": params["ma"], "phienBan": version}})
+
+        args = SimpleNamespace(code=["IB2600000003", "IB2600000009", "IB2600000001"], missing_documents=False,
+                               resume=False, limit=24, until=date(2026, 12, 26))
+        with patch.object(import_dauthau.asyncio, "sleep", AsyncMock()):
+            await import_dauthau.collect(Session(), args)
+        self.assertEqual(calls, [("noi_dung_hsmt", "IB2600000003"), ("noi_dung_hsmt", "IB2600000001")])
+        with procurement.catalog_db() as conn:
+            read = conn.execute("""SELECT code, version, json_extract(catalog_json, '$.closeDate')
+                FROM procurement_notices WHERE hsmt_json IS NOT NULL ORDER BY code""").fetchall()
+        self.assertEqual([tuple(row) for row in read], [("IB2600000001", "00", "2027-01-15T09:00:00"),
+                                                        ("IB2600000003", "01", "2027-01-15T09:00:00")])
+
+    def test_code_list_cannot_be_combined_with_automatic_selection(self):
+        for extra, accepted in ([], True), (["--retry-files"], True), (["--resume"], False), (["--missing-documents"], False):
+            with (patch.object(sys, "argv", ["import_dauthau.py", "--code", "ib2600000001", "IB2600000002", *extra]),
+                  patch.object(sys, "stderr"), patch.object(import_dauthau, "retry_files", AsyncMock()) as retry,
+                  patch.object(import_dauthau, "authorized_import", AsyncMock()) as read):
+                if not accepted:
+                    self.assertRaises(SystemExit, import_dauthau.main)
+                    continue
+                import_dauthau.main()
+                codes = retry.call_args.args[0] if extra else read.call_args.args[0].code
+                self.assertEqual(codes, ["IB2600000001", "IB2600000002"])
+
+    async def test_file_retry_is_limited_to_the_given_codes(self):
+        with procurement.catalog_db() as conn:
+            for code in ("IB2600000001", "IB2600000002", "IB2600000003"):
+                row = {"code": code, "name": code, "published_on": "2026-12-25", "sector": "Hàng hóa",
+                       "source_url": None, "raw": {}}
+                procurement.save_notice(conn, row, "00")
+                procurement.save_material(conn, code, "00", "attachment:1", "Chương V.pdf",
+                                          url=f"https://muasamcong.mof.gov.vn/{code}")
+        asked = []
+
+        def answer(request):
+            asked.append(request.url.path[1:])
+            return httpx.Response(200, content=b"%PDF-1.7")
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(answer))
+        with patch.object(import_dauthau, "file_client", return_value=client):
+            await import_dauthau.retry_files(["IB2600000003", "IB2600000001"], 0)
+        self.assertEqual(sorted(asked), ["IB2600000001", "IB2600000003"])
+
+    async def test_chosen_code_gets_all_its_files_while_a_sweep_takes_three_per_notice(self):
+        code = "IB2600000001"
+        row = {"code": code, "name": code, "published_on": "2026-12-25", "sector": "Hàng hóa", "source_url": None, "raw": {}}
+        with procurement.catalog_db() as conn:
+            procurement.save_notice(conn, row, "00")
+            for number in range(5):
+                procurement.save_material(conn, code, "00", f"attachment:{number}", f"Tệp {number}.pdf",
+                                          url=f"https://muasamcong.mof.gov.vn/{number}")
+
+        async def saved_after(codes):
+            transport = httpx.MockTransport(lambda request: httpx.Response(200, content=b"%PDF-1.7" + request.url.path.encode()))
+            with patch.object(import_dauthau, "file_client", return_value=httpx.AsyncClient(transport=transport)):
+                await import_dauthau.retry_files(codes, 0)
+            with procurement.catalog_db() as conn:
+                return conn.execute("SELECT count(file_path) FROM procurement_material").fetchone()[0]
+
+        self.assertEqual(await saved_after(None), 3)
+        with procurement.catalog_db() as conn:
+            conn.execute("UPDATE procurement_material SET file_path = NULL")
+        self.assertEqual(await saved_after([code]), 5)
+
+    async def test_import_reads_every_section_that_holds_a_bid_condition(self):
+        titles = {"bang-du-lieu": "Chương II: Bảng dữ liệu",
+                  "nang-luc": "Mục 2.1. Tiêu chuẩn đánh giá về năng lực và kinh nghiệm",
+                  "hop-dong": "BẢNG Y. BẢNG YÊU CẦU VỀ HỢP ĐỒNG TƯƠNG TỰ, NĂNG LỰC SẢN XUẤT HÀNG HÓA",
+                  "nhan-su": "Mục 2.2. Tiêu chuẩn đánh giá về nhân sự chủ chốt",
+                  "pham-vi": "Mẫu số 01B – Phạm vi cung cấp hàng hóa",
+                  "ky-thuat": "Chương V: Yêu cầu về kỹ thuật",
+                  "dieu-kien-hop-dong": "Chương VII: Điều kiện cụ thể của hợp đồng"}
+        asked = []
+
+        async def read_tool(_, params):
+            if "phan" in params:
+                asked.append(params["phan"])
+                return {"noiDung": "Nội dung", "trang": 1}
+            return {"goiThau": {"ma": params["ma"], "phienBan": "00"},
+                    "webform": {"phan": [{"phan": key, "chuong": title, "tongTrang": 1}
+                                         for key, title in titles.items()]}}
+
+        item = candidate({"code": "IB2600000001", "name": "Gói kiểm thử", "publicDate": "2026-12-25"},
+                         "Hàng hóa", date(2026, 12, 25))
+        await import_notice(item, read_tool, None)
+        self.assertEqual(asked, ["bang-du-lieu", "nang-luc", "hop-dong", "nhan-su", "ky-thuat"])
 
     async def test_discovery_retains_candidates_if_quota_runs_out(self):
         async def read_tool(_, params):
