@@ -92,6 +92,10 @@ Hàng đợi ưu tiên gói còn hạn, mở nhóm cần rà khi chưa có đầ
 
 Điều kiện nhân sự có nhãn **Không yêu cầu · cần xác minh** khi biểu mẫu e-GP ghi `isPersonnel: 0` và không tài liệu nào khác nhắc tới. Người rà vẫn phải xác nhận trước khi chọn Tham gia. **Ghi chú khi đọc** nêu tên tệp và số trang chưa có chữ.
 
+### Minh chứng của đội · 26/12/2026
+
+Mỗi điều kiện doanh thu, hợp đồng và nhân sự có danh sách **Minh chứng của đội**. Giấy được tính đứng trước, kèm phần người rà còn phải xem. Giấy không được tính ghi **Không tính** và lý do. Số tự khai đủ ngưỡng nhưng chưa có giấy tờ mang nhãn **Đạt theo số tự khai · thiếu minh chứng** và chưa xác nhận được. Khi giấy tờ đã dùng cho một quyết định thay đổi, gói được báo cần rà lại. [Cách tính](../../../../docs/minh-chung.md#cách-tính)
+
 ### Mật độ và cỡ chữ
 
 Hàng đợi và một gói đang rà dùng khung rộng hơn, chữ lớn hơn. Danh mục dự kiến đặt phần mô phỏng cạnh gói và minh chứng trên màn rộng. Khung kết quả xếp dọc khi hẹp.

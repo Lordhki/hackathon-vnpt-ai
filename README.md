@@ -59,7 +59,7 @@ Mở địa chỉ Vite in ra, mặc định là [127.0.0.1:5173/co-hoi](http://1
 - **Cơ hội** tìm, lọc và phân trang theo mã thông báo có trích đoạn hoặc tệp lưu. Bảng lấy một bản lưu đại diện mỗi mã và cho xem các bản lưu khác trong chi tiết.
 - **Chi tiết thông báo** mở tài liệu, nguồn và lịch sử. Chọn **Đưa vào rà soát** để lưu gói vào hàng đợi của đội.
 - **Không gian dự thầu** ưu tiên việc đang mở và quá hạn theo hạn nội bộ. Từ một việc, mở trực tiếp điều kiện, căn cứ và checklist. Trong mỗi gói, lưu quyết định kèm lý do và xem lịch sử.
-- **Hồ sơ năng lực** lưu năng lực khai báo dùng chung. **Danh mục dự kiến** chạy bộ mô phỏng A–D và hiển thị tập được chọn cùng giới hạn giờ, vốn và lý do từng gói.
+- **Hồ sơ năng lực** lưu năng lực khai báo dùng chung. Giấy tờ chứng minh năng lực được nhập qua API và so với ngày đóng thầu của từng gói. [Cách tính và API](docs/minh-chung.md) **Danh mục dự kiến** chạy bộ mô phỏng A–D và hiển thị tập được chọn cùng giới hạn giờ, vốn và lý do từng gói.
 
 Luồng chạy demo nội bộ cho một đội, với vai trò duyệt demo. Bộ đọc quy tắc trích điều kiện từ bản lưu và yêu cầu chuyên viên xác minh căn cứ. PDF ảnh có thể cần Tesseract tiếng Việt (`vie`). Thiết kế mở rộng nằm trong [đề cương proposal](docs/proposal-bidsphere.md).
 
@@ -117,7 +117,7 @@ SQLite lưu danh mục, mục lục, nội dung phần đã đọc và trạng t
 - `--retry-files --code IB2600636833 --delay 4` tải mọi tệp còn thiếu của gói từ các URL e-GP đã lưu, không dùng OAuth hoặc lượt MCP. Chạy sau lệnh `--code` để có đủ tệp. Mỗi yêu cầu cách nhau ít nhất 4 giây. Bỏ `--code` để thử trên các thông báo đang hiển thị trong danh mục, tối đa 3 tệp mỗi gói.
 - `GET /api/procurement/notices?limit=30&offset=0` đọc danh mục và số liệu độ phủ. Có thể lọc bằng `sector`, `mode=online|offline` và `q` theo tên gói, mã hoặc bên mời thầu.
 - `GET /api/procurement/notices/{code}/{version}` đọc chi tiết và trạng thái tài liệu của phiên bản. API trả thông tin và liên kết nguồn. Màn chi tiết có thể đọc bản trích và mở tệp qua API cục bộ khi hồ sơ đã được lưu.
-- Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement test_bid_workspace test_pdf_reading`.
+- Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement test_bid_workspace test_bid_proof test_pdf_reading`.
 
 ### Đọc trước tài liệu đã lưu
 
