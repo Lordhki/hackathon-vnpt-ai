@@ -1,10 +1,14 @@
+import io
+import json
 import shutil
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import bid_workspace
 import engine
+import fetch_public_tenders
 from procurement_decision import decision_fields
 
 
@@ -52,6 +56,20 @@ class PdfReadingTests(unittest.TestCase):
         self.assertIn("YÊU CẦU VỀ KỸ THUẬT", bid_workspace.read_saved(path, 1, 1)[0][1])
         self.assertEqual(decision_fields(path, 1, 1)[0]["value"][:16], "Công ty Kiểm thử")
         self.assertEqual([field["value"] for field in engine.extract(path)], [12500000])
+
+
+class SampleDownloadTests(unittest.TestCase):
+    def test_missing_samples_of_both_lists_are_downloaded(self):
+        with TemporaryDirectory() as folder, patch.object(fetch_public_tenders, "DATA", Path(folder)):
+            data = Path(folder)
+            (data / "public_tenders.json").write_text(json.dumps([
+                {"file": "co-san.pdf", "url": "https://vi-du/1"}, {"file": "thieu.pdf", "url": "https://vi-du/2"}]))
+            (data / "sources.json").write_text(json.dumps({"development": {"file": "lang-son.pdf", "url": "https://vi-du/3"}}))
+            (data / "co-san.pdf").write_bytes(b"%PDF-1.4 cu")
+            with patch.object(fetch_public_tenders, "urlopen", side_effect=lambda *_, **__: io.BytesIO(b"%PDF-1.4 moi")) as request:
+                fetch_public_tenders.main()
+            self.assertEqual([call.args[0] for call in request.call_args_list], ["https://vi-du/2", "https://vi-du/3"])
+            self.assertEqual((data / "co-san.pdf").read_bytes(), b"%PDF-1.4 cu")
 
 
 if __name__ == "__main__":
