@@ -127,7 +127,22 @@ backend/.venv/bin/python backend/read_documents.py --open-on 2027-01-08
 
 Lệnh đọc mọi tệp đã lưu tới trang cuối, ghi chữ theo trang vào bảng `document_page`, rồi in điều kiện tìm được của từng gói còn nhận hồ sơ vào ngày đã chọn. Khi chạy lại, lệnh chỉ mở tệp mới và tệp còn trang chưa có chữ. Thêm `--again` để đọc lại tất cả. Lệnh ghi vào database đang dùng, nên hãy trỏ `BIDSPHERE_DB` tới bản sao khi chạy thử. Phần bóc tách lấy chữ qua [API theo trang](docs/chu-theo-trang.md).
 
-Trang scan cần `pdftoppm`, Tesseract và dữ liệu tiếng Việt. Khi thiếu, lệnh vẫn chạy và ghi rõ trang nào cần OCR. Trên Windows, cài bằng `winget install oschwartz10612.Poppler` và `winget install UB-Mannheim.TesseractOCR`, thêm thư mục chứa `tesseract.exe` vào `PATH`, rồi đặt [vie.traineddata](https://github.com/tesseract-ocr/tessdata_fast) vào `data/sourcing/tessdata/`.
+Trang scan cần `pdftoppm`, Tesseract và [dữ liệu tiếng Việt](https://github.com/tesseract-ocr/tessdata_fast) đặt trong `data/sourcing/tessdata/`. Khi thiếu, lệnh vẫn chạy và ghi rõ trang nào cần OCR. Mỗi trang scan mất khoảng 3 giây, lệnh đọc tối đa 4 trang cùng lúc.
+
+Cài trên Windows:
+
+```powershell
+winget install oschwartz10612.Poppler
+winget install UB-Mannheim.TesseractOCR
+New-Item -ItemType Directory -Force data/sourcing/tessdata
+Invoke-WebRequest https://raw.githubusercontent.com/tesseract-ocr/tessdata_fast/main/vie.traineddata -OutFile data/sourcing/tessdata/vie.traineddata
+```
+
+Sau đó mở cửa sổ PowerShell mới để Windows nhận Poppler. Bộ cài Tesseract không tự thêm vào `PATH`, nên mỗi cửa sổ cần chạy thêm:
+
+```powershell
+$env:PATH += ";C:\Program Files\Tesseract-OCR"
+```
 
 ### PDF mẫu
 
