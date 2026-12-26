@@ -31,6 +31,7 @@ URL = "https://dauthau.bid/mcp"
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
 FIELDS = {"HH": "Hàng hóa", "XL": "Xây lắp", "TV": "Tư vấn", "PTV": "Phi tư vấn"}
 CODE = re.compile(r"(?:IB|DC)\d{8,14}")
+NOTICE_ROW = "n.code, n.version, n.name, n.sector, n.published_on, n.source_url, n.catalog_json"
 MAX_FILE_BYTES = 12 * 1024 * 1024
 HEADERS = {"User-Agent": "BidSphere research importer/1.0"}
 FILE_TYPES = {".pdf": b"%PDF-", ".docx": b"PK\x03\x04", ".xlsx": b"PK\x03\x04"}
@@ -180,10 +181,23 @@ def candidate(row, sector, until):
             "source_url": valid_url(row.get("url"), {SOURCE, *OFFICIAL_HOSTS}), "raw": row}
 
 
+def chosen_notices(conn, codes):
+    """Latest catalogued version of each code, in the order given."""
+    latest = {row["code"]: row for row in conn.execute(
+        f"""SELECT {NOTICE_ROW} FROM procurement_notices n
+            WHERE {VISIBLE_NOTICE} AND n.code IN (SELECT value FROM json_each(?)) ORDER BY n.version""",
+        (*VISIBLE_SOURCES, json.dumps(codes)),
+    )}
+    for code in codes:
+        if code not in latest:
+            print(f"{code}: chưa có trong danh mục. Chạy import_muasamcong.py --keyword {code} trước.", flush=True)
+    return [latest[code] for code in codes if code in latest]
+
+
 async def collect(session, args):
     tools = {tool.name: tool.inputSchema for tool in (await session.list_tools()).tools}
     for name in ("tim_kiem", "noi_dung_hsmt"):
-        if name not in tools and (name != "tim_kiem" or not (args.resume or args.missing_documents)):
+        if name not in tools and (name != "tim_kiem" or not (args.code or args.resume or args.missing_documents)):
             raise ImportErrorFromSource(f"DauThau.bid chưa cấp công cụ {name}.")
 
     last_call = 0.0
@@ -200,10 +214,10 @@ async def collect(session, args):
                     raise
                 await asyncio.sleep(10)
 
-    if args.missing_documents:
+    if args.code or args.missing_documents:
         with catalog_db() as conn:
-            rows = conn.execute(
-                f"""SELECT n.code, n.version, n.name, n.sector, n.published_on, n.source_url, n.catalog_json
+            rows = chosen_notices(conn, args.code) if args.code else conn.execute(
+                f"""SELECT {NOTICE_ROW}
                     FROM procurement_notices n WHERE {VISIBLE_NOTICE} AND n.published_on <= ?
                     AND NOT EXISTS (
                         SELECT 1 FROM procurement_material m
@@ -295,7 +309,7 @@ async def import_notice(item, read_tool, files):
         title = part.get("chuong")
         if not isinstance(title, str):
             title = key
-        if not re.search(r"chương\s+(III|V|3|5)\b|tiêu chuẩn đánh giá|yêu cầu.*kỹ thuật", title, re.I):
+        if not re.search(r"chương\s+(II|III|V|2|3|5)\b|tiêu chuẩn đánh giá|yêu cầu.*(kỹ thuật|hợp đồng tương tự)", title, re.I):
             continue
         pages = part.get("tongTrang")
         count = min(pages, 8) if isinstance(pages, int) and pages >= 1 else 1
@@ -357,15 +371,16 @@ async def download(client, url, suffix):
         return target.relative_to(DATA).as_posix(), sha
 
 
-async def retry_files(code=None, delay=4):
+async def retry_files(codes=None, delay=4):
+    wanted = json.dumps(codes) if codes else None
     with catalog_db() as conn:
         pending = conn.execute(
             f"""SELECT m.source, m.code, m.version, m.item_key, m.label, m.source_url
                FROM procurement_notices n JOIN procurement_material m USING (source, code, version)
-               WHERE {VISIBLE_NOTICE} AND (? IS NULL OR m.code = ?)
+               WHERE {VISIBLE_NOTICE} AND (? IS NULL OR m.code IN (SELECT value FROM json_each(?)))
                AND m.file_path IS NULL AND m.source_url IS NOT NULL
                AND m.item_key LIKE 'attachment:%' ORDER BY n.published_on DESC, m.code, m.version, m.rowid""",
-            (*VISIBLE_SOURCES, code, code),
+            (*VISIBLE_SOURCES, wanted, wanted),
         ).fetchall()
     by_notice = {}
     saved = failed = 0
@@ -417,11 +432,12 @@ def main():
     actions.add_argument("--missing-documents", action="store_true", help="Bổ sung tài liệu cho các phiên bản chưa có bản lưu")
     actions.add_argument("--retry-files", action="store_true", help="Thử lại tệp e-GP đã có URL, không gọi MCP")
     actions.add_argument("--resume", action="store_true", help="Đọc các mã đã xếp hàng, không gọi tìm kiếm")
-    cli.add_argument("--code", type=str.upper, help="Chỉ thử lại tệp của mã thông báo này")
+    cli.add_argument("--code", type=str.upper, nargs="+", help="Chỉ đọc hồ sơ của các mã này, theo thứ tự ghi, không gọi "
+                     "tìm kiếm. Kèm --retry-files thì chỉ thử lại tệp")
     cli.add_argument("--delay", type=int, default=4, help="Số giây nghỉ khi thử lại URL gốc, tối thiểu 4")
     args = cli.parse_args()
-    if args.code and (not args.retry_files or not CODE.fullmatch(args.code)):
-        cli.error("--code cần mã TBMT hợp lệ và --retry-files")
+    if args.code and (args.resume or args.missing_documents or not all(map(CODE.fullmatch, args.code))):
+        cli.error("--code cần mã TBMT hợp lệ, dùng riêng hoặc kèm --retry-files")
     if args.delay < 4:
         cli.error("--delay tối thiểu 4 giây")
     with catalog_db():
