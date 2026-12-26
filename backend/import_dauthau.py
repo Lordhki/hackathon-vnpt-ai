@@ -372,6 +372,7 @@ async def download(client, url, suffix):
 
 
 async def retry_files(codes=None, delay=4):
+    """Fetch files that are still missing: all of them for the given codes, otherwise up to three per notice."""
     wanted = json.dumps(codes) if codes else None
     with catalog_db() as conn:
         pending = conn.execute(
@@ -390,7 +391,7 @@ async def retry_files(codes=None, delay=4):
         for item in pending:
             notice = item["code"], item["version"]
             suffix = Path(item["label"]).suffix.lower()
-            if (suffix not in FILE_TYPES or by_notice.get(notice, 0) >= 3
+            if (suffix not in FILE_TYPES or (not codes and by_notice.get(notice, 0) >= 3)
                     or not valid_url(item["source_url"], OFFICIAL_HOSTS)):
                 continue
             by_notice[notice] = by_notice.get(notice, 0) + 1
@@ -433,7 +434,7 @@ def main():
     actions.add_argument("--retry-files", action="store_true", help="Thử lại tệp e-GP đã có URL, không gọi MCP")
     actions.add_argument("--resume", action="store_true", help="Đọc các mã đã xếp hàng, không gọi tìm kiếm")
     cli.add_argument("--code", type=str.upper, nargs="+", help="Chỉ đọc hồ sơ của các mã này, theo thứ tự ghi, không gọi "
-                     "tìm kiếm. Kèm --retry-files thì chỉ thử lại tệp")
+                     "tìm kiếm. Kèm --retry-files thì chỉ tải mọi tệp còn thiếu")
     cli.add_argument("--delay", type=int, default=4, help="Số giây nghỉ khi thử lại URL gốc, tối thiểu 4")
     args = cli.parse_args()
     if args.code and (args.resume or args.missing_documents or not all(map(CODE.fullmatch, args.code))):

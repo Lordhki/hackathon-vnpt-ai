@@ -306,6 +306,27 @@ Kiểm thử
             await import_dauthau.retry_files(["IB2600000003", "IB2600000001"], 0)
         self.assertEqual(sorted(asked), ["IB2600000001", "IB2600000003"])
 
+    async def test_chosen_code_gets_all_its_files_while_a_sweep_takes_three_per_notice(self):
+        code = "IB2600000001"
+        row = {"code": code, "name": code, "published_on": "2026-12-25", "sector": "Hàng hóa", "source_url": None, "raw": {}}
+        with procurement.catalog_db() as conn:
+            procurement.save_notice(conn, row, "00")
+            for number in range(5):
+                procurement.save_material(conn, code, "00", f"attachment:{number}", f"Tệp {number}.pdf",
+                                          url=f"https://muasamcong.mof.gov.vn/{number}")
+
+        async def saved_after(codes):
+            transport = httpx.MockTransport(lambda request: httpx.Response(200, content=b"%PDF-1.7" + request.url.path.encode()))
+            with patch.object(import_dauthau, "file_client", return_value=httpx.AsyncClient(transport=transport)):
+                await import_dauthau.retry_files(codes, 0)
+            with procurement.catalog_db() as conn:
+                return conn.execute("SELECT count(file_path) FROM procurement_material").fetchone()[0]
+
+        self.assertEqual(await saved_after(None), 3)
+        with procurement.catalog_db() as conn:
+            conn.execute("UPDATE procurement_material SET file_path = NULL")
+        self.assertEqual(await saved_after([code]), 5)
+
     async def test_import_reads_every_section_that_holds_a_bid_condition(self):
         titles = {"bang-du-lieu": "Chương II: Bảng dữ liệu",
                   "nang-luc": "Mục 2.1. Tiêu chuẩn đánh giá về năng lực và kinh nghiệm",

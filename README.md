@@ -114,7 +114,7 @@ SQLite lưu danh mục, mục lục, nội dung phần đã đọc và trạng t
 
 - `--code IB2600636833 IB2600644757` chỉ đọc hồ sơ của các mã đã có trong danh mục, theo thứ tự ghi, không gọi tìm kiếm. Theo [tài liệu API của DauThau.bid](https://dauthau.bid/tai-lieu-api) xem ngày 26/12/2026, gói Miễn phí có 30 lượt MCP mỗi tháng, đặt lại vào ngày 1. Mỗi lần tìm kiếm tính một lượt. Đọc hồ sơ tính một lượt cho mỗi gói thầu trong ngày, không kể số phần.
 - `--resume` đọc các mã còn chờ mà không truy vấn tìm kiếm. Cần cấp quyền OAuth cho phiên mới.
-- `--retry-files --code IB2600636833 --delay 4` thử lại các URL e-GP đã lưu của một gói, không dùng OAuth hoặc lượt MCP. Mỗi yêu cầu cách nhau ít nhất 4 giây. Bỏ `--code` để thử trên các thông báo đang hiển thị trong danh mục.
+- `--retry-files --code IB2600636833 --delay 4` tải mọi tệp còn thiếu của gói từ các URL e-GP đã lưu, không dùng OAuth hoặc lượt MCP. Chạy sau lệnh `--code` để có đủ tệp. Mỗi yêu cầu cách nhau ít nhất 4 giây. Bỏ `--code` để thử trên các thông báo đang hiển thị trong danh mục, tối đa 3 tệp mỗi gói.
 - `GET /api/procurement/notices?limit=30&offset=0` đọc danh mục và số liệu độ phủ. Có thể lọc bằng `sector`, `mode=online|offline` và `q` theo tên gói, mã hoặc bên mời thầu.
 - `GET /api/procurement/notices/{code}/{version}` đọc chi tiết và trạng thái tài liệu của phiên bản. API trả thông tin và liên kết nguồn. Màn chi tiết có thể đọc bản trích và mở tệp qua API cục bộ khi hồ sơ đã được lưu.
 - Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement test_bid_workspace`.
