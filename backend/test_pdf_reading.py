@@ -104,6 +104,13 @@ class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(decision_fields(path, 1, 1)[0]["value"][:16], "Công ty Kiểm thử")
         self.assertEqual([field["value"] for field in engine.extract(path)], [12500000])
 
+    def test_punctuation_from_ocr_preserves_short_text_layer(self):
+        source = bid_workspace.Part("PDF trang 1", "YÊU CẦU VỀ KỸ THUẬT", 1)
+        with patch.object(bid_workspace, "ocr_page", return_value='% # "%'):
+            kept = bid_workspace.recognize(self.root / "short.pdf", source, 5)
+        self.assertEqual((kept.text, kept.location), (source.text, source.location))
+        self.assertFalse(bid_workspace.needs_ocr(kept))
+
     def test_a_long_pdf_is_read_to_its_last_page(self):
         path = sample_pdf(self.root / "dai.pdf", [f"{PARAGRAPH}\nTrang số {page}" for page in range(1, 46)])
         parts = bid_workspace.read_saved(path, 1, 1)

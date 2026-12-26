@@ -14,6 +14,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from engine import choose
 from bidtwin.integration import Scenario, run as run_bidtwin
+from bidtwin.workspace import WorkspaceScenario, run_workspace
 from bid_workspace import case_queue, workspace_tables
 from procurement import list_notices, notice_detail
 
@@ -419,6 +420,14 @@ def download(code: str, version: str):
                 "Content-Security-Policy": "sandbox",
             },
         )
+
+
+@router.post("/portfolio/workspace")
+def workspace_portfolio(body: WorkspaceScenario):
+    try:
+        return run_workspace(body)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from error
 
 
 @router.post("/portfolio/bidtwin")

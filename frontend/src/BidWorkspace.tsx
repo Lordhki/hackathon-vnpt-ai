@@ -11,7 +11,7 @@ import type { Profile } from './pages/ho-so-nang-luc/Capability'
 
 const requirementNames = {
   revenue: 'Doanh thu bình quân', contract: 'Hợp đồng tương tự', personnel: 'Nhân sự chủ chốt',
-  security: 'Bảo đảm dự thầu', documents: 'Tài liệu và biểu mẫu',
+  security: 'Bảo đảm dự thầu', technical: 'Yêu cầu kỹ thuật', documents: 'Tài liệu và biểu mẫu',
 }
 type RequirementKey = keyof typeof requirementNames
 type Task = { requirement: RequirementKey; owner: string; due_on: string | null; done: number; revision: number }
@@ -21,7 +21,7 @@ type Requirement = {
   key: RequirementKey; label: string
   state: 'missing_source' | 'not_required' | 'review' | 'below' | 'declared' | 'value_met' | 'missing_profile'
   minimum: number | null; provided: number | null; provided_by: 'proof' | 'profile' | null
-  sources: Source[]; proofs: Proof[]; gap: string; confirmation: string
+  conflict?: boolean; sources: Source[]; proofs: Proof[]; gap: string; confirmation: string
 }
 type Decision = 'go' | 'no_go' | 'review'
 type Review = { decision: Decision; note: string; updated_at: string; reviewer: string; revision: string }
@@ -256,7 +256,7 @@ export function BidCase({ code, version }: { code: string; version: string }) {
               checklist?.focus({ preventScroll: true })
               checklist?.scrollIntoView()
             }}>Mở checklist cho điều kiện này</a>
-            {row.sources.length > 0 && row.state !== 'below' && !needsProof &&
+            {!row.conflict && row.sources.length > 0 && row.state !== 'below' && !needsProof &&
               <ConfirmRequirement key={row.key + data.fingerprint} root={root} row={row}
                 fingerprint={data.base_fingerprint} reload={result.refresh} />}
           </section>

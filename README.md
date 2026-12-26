@@ -54,6 +54,10 @@ npm run dev -- --host 127.0.0.1
 
 Mở địa chỉ Vite in ra, mặc định là [127.0.0.1:5173/co-hoi](http://127.0.0.1:5173/co-hoi).
 
+## BidTwin MVP
+
+Xem [cách chạy với bản sao SQLite và trình diễn hai chế độ](backend/bidtwin/demo.md) và [kiến trúc, giới hạn và kết quả nghiệm thu](backend/bidtwin/acceptance.md). Mở Không gian dự thầu → Danh mục dự kiến. Dữ liệu thật dùng hồ sơ TV1. Dữ liệu mô phỏng giữ riêng A–D và lô 500 gói.
+
 ## Luồng dự thầu
 
 - **Cơ hội** tìm, lọc và phân trang theo mã thông báo có trích đoạn hoặc tệp lưu. Bảng lấy một bản lưu đại diện mỗi mã và cho xem các bản lưu khác trong chi tiết.

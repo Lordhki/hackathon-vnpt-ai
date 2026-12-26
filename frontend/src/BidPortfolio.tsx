@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { api } from './api'
 import { jsonRequest, useBidData } from './bidApi'
 import { Pending } from './BidWorkspace'
+import { WorkspacePortfolio } from './WorkspacePortfolio'
 import { SharedPortfolio } from './SharedPortfolio'
 
 type EvidenceStatus = 'verified' | 'pending' | 'rejected'
@@ -28,13 +29,14 @@ function ResourceUse({ label, used, limit, format }: {
 }
 
 export function BidPortfolio() {
-  const [shared, setShared] = useState(false)
+  const [mode, setMode] = useState('classic')
+  const modes = { classic: 'Mô phỏng A–D', shared: 'Mô phỏng · Dữ liệu chung', workspace: 'Dữ liệu thật' }
   return <>
-    <div className="actions bid-view-switch" role="group" aria-label="Dữ liệu mô phỏng">
-      <Button variant={shared ? "outline" : "default"} aria-pressed={!shared} onClick={() => setShared(false)}>Mô phỏng A–D</Button>
-      <Button variant={shared ? "default" : "outline"} aria-pressed={shared} onClick={() => setShared(true)}>BidTwin · Dữ liệu chung</Button>
+    <div className="actions bid-view-switch" role="group" aria-label="Nguồn dữ liệu BidTwin">
+      {Object.entries(modes).map(([id, label]) => <Button key={id} variant={mode === id ? 'default' : 'outline'}
+        aria-pressed={mode === id} onClick={() => setMode(id)}>{label}</Button>)}
     </div>
-    {shared ? <SharedPortfolio /> : <ClassicPortfolio />}
+    {mode === 'workspace' ? <WorkspacePortfolio /> : mode === 'shared' ? <SharedPortfolio /> : <ClassicPortfolio />}
   </>
 }
 

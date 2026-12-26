@@ -14,7 +14,7 @@ export default defineConfig({
   use: { baseURL, channel: process.env.BIDSPHERE_TEST_CHROME ? 'chrome' : undefined },
   projects: [{ name: 'desktop', use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } } }],
   webServer: [
-    { command: 'cd .. && backend/.venv/bin/python -m backend.demo_seed seed && cd frontend && ../backend/.venv/bin/uvicorn main:app --app-dir ../backend --host 127.0.0.1 --port ' + apiPort,
+    { command: 'cd .. && backend/.venv/bin/python -m backend.demo_seed seed && cd frontend && ../backend/.venv/bin/python -m uvicorn e2e.workspace_app:app --app-dir ../backend --host 127.0.0.1 --port ' + apiPort,
       url: apiUrl + '/api/workspace', env: { BIDSPHERE_DB: db } },
     { command: 'npm run preview -- --host 127.0.0.1 --port ' + previewPort + ' --strictPort',
       url: baseURL, env: { BIDSPHERE_API_URL: apiUrl } },

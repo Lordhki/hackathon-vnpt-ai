@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { SectorScope, readScope } from './SectorScope'
 import { api } from './api'
 import { jsonRequest } from './bidApi'
 
@@ -23,8 +24,8 @@ type Plan = {
 type Result = {
   batch: { as_of: string }; total: number; opened: number; candidates: number; eligible: number
   profile: { id: string; revision: number; sector: string; province: string; hours: number; capital: number }
-  dates: string[]; calendar: Record<string, number>; items: Record<string, Item>
-  scenario: { objective: 'score' | 'count' | 'value'; assume: boolean; sector: number; province: number; hours: number | null }
+  sectors: string[]; dates: string[]; calendar: Record<string, number>; items: Record<string, Item>
+  scenario: { scope: string; sectors: string[]; objective: 'score' | 'count' | 'value'; assume: boolean; sector: number; province: number; hours: number | null }
   status: 'empty' | 'optimal' | 'incomplete' | 'unavailable' | 'solver_error'
   greedy: Plan; milp: Plan | null
 }
@@ -97,7 +98,7 @@ function Comparison({ result, previous }: { result: Result; previous?: Result })
       </table></div>
     </>}
     {before && previous && <div className="bid-outcome"><strong>So với lần chạy trước</strong>
-      <small>{objectives[previous.scenario.objective]} · trọng số {previous.scenario.sector}/{previous.scenario.province} · {before.usage.hours.limit} giờ · {money(before.usage.capital.limit)} · {previous.scenario.assume ? 'có giả định' : 'đã xác minh'}</small>
+      <small>{previous.scenario.scope === 'profile' ? previous.profile.sector : previous.scenario.sectors.join(', ') || 'Tất cả ngành'} · {objectives[previous.scenario.objective]} · trọng số {previous.scenario.sector}/{previous.scenario.province} · {before.usage.hours.limit} giờ · {money(before.usage.capital.limit)} · {previous.scenario.assume ? 'có giả định' : 'đã xác minh'}</small>
       <p>Thêm {codes(best.ids.filter(id => !before.ids.includes(id)))} · Bớt {codes(before.ids.filter(id => !best.ids.includes(id)))}</p>
       <p>Giữ chung {common}/{union.size} gói trong hai danh mục · {result.dates.filter(d => result.calendar[d] !== previous.calendar[d]).length} ngày thay đổi giờ</p>
       <p>Chênh lệch giá trị cơ hội {money(best.value - before.value)}</p>
@@ -132,7 +133,7 @@ export function SharedPortfolio() {
     setError('')
     setBusy(true)
     try {
-      const next = await request({ hours: read('hours'), capital: read('capital'), objective: form.get('objective'),
+      const next = await request({ ...readScope(form), hours: read('hours'), capital: read('capital'), objective: form.get('objective'),
         sector: read('sector'), province: read('province'), assume: form.has('assume'), calendar })
       setPrevious(result)
       setResult(next)
@@ -153,6 +154,7 @@ export function SharedPortfolio() {
       </header>
       <form onSubmit={submit} onChange={() => { setDirty(true); setError('') }}>
         <fieldset disabled={busy}>
+          <SectorScope sectors={result.sectors} focus={profile.sector} />
           <div className="filters">
             {field('capital', 'Vốn (VND)', profile.capital, 1e15)}
             {field('hours', 'Giới hạn giờ', profile.hours, 100000)}

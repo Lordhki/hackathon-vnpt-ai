@@ -31,8 +31,6 @@ def violations(args, result):
 
 def sample(data, scenario, small=False):
     args = inputs(data, scenario)
-    if small:
-        args["tenders"] = [t for t in args["tenders"] if data["items"][t["id"]]["sector"] == "Y tế"]
     results = [timed(args, "greedy")]
     details = results[0]["details"]
     if any("reward" in d for d in details.values()):
@@ -72,7 +70,7 @@ def benchmark():
     expired["evidence"]["HD01"]["expires"] = "2026-12-01"
     with database() as db:
         stale = load(db, expired, True)
-    yield "default", sample(strict, Scenario())
+    yield "default", sample(strict, Scenario(scope="all"))
     for name, options in [
         ("value", {}), ("score", {"objective": "score"}), ("count", {"objective": "count"}),
         ("location", {"objective": "score", "sector": 0, "province": 100}),
@@ -80,9 +78,12 @@ def benchmark():
         ("hours", {"hours": 150}), ("no_hours", {"hours": 0}),
         ("late", {"calendar": {data["dates"][-1]: 280}}),
     ]:
-        yield name, sample(data, Scenario(assume=True, **options))
-    yield "other", sample(other, Scenario(assume=True, objective="score"))
-    yield "expired", sample(stale, Scenario(assume=True))
+        yield name, sample(data, Scenario(scope="all", assume=True, **options))
+    yield "other", sample(other, Scenario(scope="all", assume=True, objective="score"))
+    yield "expired", sample(stale, Scenario(scope="all", assume=True))
+    yield "profile_strict", sample(strict, Scenario())
+    yield "profile", sample(data, Scenario(assume=True))
+    yield "multi", sample(data, Scenario(scope="selected", sectors=["Y tế", "CNTT và viễn thông"], assume=True))
     for objective in ("value", "score", "count"):
         yield "medical_" + objective, sample(data, Scenario(assume=True, objective=objective), True)
 

@@ -114,3 +114,18 @@ Wireframe đã đối chiếu với sơ đồ trang và luồng trên
        ↳ Mở chi tiết điều khoản, bằng chứng và đóng góp điểm
 
 Đổi cấu hình cần chạy lại. Phân biệt lỗi tải/cấu hình, thiếu căn cứ, không đủ điều kiện, vượt nguồn lực và CBC không hoàn tất. Khi hẹp, xếp dọc và cuộn trong bảng. Kiểm bằng Playwright và benchmark SQLite.
+
+## Nghiệm thu MVP · 26/12/2026
+
+Chuyên viên kiểm minh chứng tại màn rà hiện có. Trưởng nhóm mở Không gian dự thầu → Danh mục dự kiến để chọn phạm vi và kiểm nguồn lực. Dữ liệu thật dùng bản lưu mới nhất, hồ sơ và xác nhận TV1. Mô phỏng dùng riêng demo2 hoặc A–D. Không thêm tuyến, không ghi quyết định. Mặc định chỉ ngành hồ sơ, có thể chọn nhiều ngành hoặc khám phá tất cả. Nghiệm thu bằng đổi minh chứng, đổi bản và đổi ngành, kiểm không chuyển giả định qua chế độ thật, không dùng kết quả cũ, phân biệt không áp dụng và cần rà.
+
+Wireframe rà theo sơ đồ hiện có
+
+    [Dữ liệu thật | Mô phỏng chung | A–D]
+    [Nguồn · phiên bản đội] [Ngành hồ sơ / Chọn nhiều / Khám phá]
+    Thật: [Gói · điều kiện và chứng từ → mở rà đúng bản]
+          [Giờ và vốn từng gói đủ điều kiện · lịch và vốn đội → Chạy]
+    Mô phỏng: [Giả định · lịch · trọng số · mục tiêu → Chạy]
+    [Đề xuất hoặc lý do rỗng · giới hạn · dự phòng solver]
+
+Thiếu ngành trùng khớp cho phép chọn thủ công. Thiếu lịch, dự toán, phiên bản hoặc minh chứng thì báo thiếu, không tự điền. Dữ liệu đổi cần tải lại. Duyệt bằng kiểm thử API, Playwright thật trên SQLite tạm và hồi quy A–D.

@@ -8,8 +8,26 @@ from .adapter import load
 from .portfolio import recommend
 
 
-class Scenario(BaseModel):
+class Scope(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
+    scope: Literal["profile", "selected", "all"] = "profile"
+    sectors: list[str] = Field(default_factory=list, max_length=100)
+
+    @model_validator(mode="after")
+    def selection(self):
+        if (self.scope == "selected") != bool(self.sectors) or any(not s.strip() for s in self.sectors):
+            raise ValueError("Chọn ít nhất một ngành khi lọc theo danh sách.")
+        return self
+
+    def includes(self, sector, focus):
+        if self.scope == "all":
+            return True
+        if self.scope == "selected":
+            return sector in self.sectors
+        return bool(sector and focus and sector.strip().casefold() == focus.strip().casefold())
+
+
+class Scenario(Scope):
     objective: Literal["value", "score", "count"] = "value"
     capital: int | None = Field(None, ge=0, le=10**15)
     hours: int | None = Field(None, ge=0, le=100000)
@@ -37,7 +55,9 @@ def inputs(data, scenario):
         raise ValueError("Lịch phải thuộc kỳ chuẩn bị và tổng giờ không vượt giới hạn.")
     criteria = {key: dict(min=0, max=1, direction="benefit", weight=getattr(scenario, key))
                 for key in ("sector", "province")}
-    return dict(tenders=data["tenders"], assessments=data["assessments"],
+    jobs = [t for t in data["tenders"]
+            if scenario.includes(data["items"][t["id"]]["sector"], profile["sector"])]
+    return dict(tenders=jobs, assessments=data["assessments"],
                 company=dict(capital=capital, hours=calendar),
                 # Avoid re-solving with an exact 12-digit VND objective equality.
                 config=dict(objective=scenario.objective, criteria=criteria,
@@ -78,10 +98,12 @@ def run(db, profile, scenario):
         if result:
             result["value"] = sum(data["items"][key]["budget"] for key in result["ids"])
             result.pop("details")
-    for key, item in data["items"].items():
+    sectors = sorted({item["sector"] for item in data["items"].values() if item["sector"]})
+    items = {key: data["items"][key] for key in details}
+    for key, item in items.items():
         item.update(details[key])
         item.setdefault("original", item["hard"]["state"])
     return dict(batch=data["batch"], profile=profile, total=data["total"], opened=data["opened"],
                 candidates=len(details), eligible=sum("reward" in d for d in details.values()),
-                items=data["items"], calendar=args["company"]["hours"], dates=data["dates"],
+                items=items, sectors=sectors, calendar=args["company"]["hours"], dates=data["dates"],
                 scenario=scenario.model_dump(), status=status, greedy=greedy, milp=milp)

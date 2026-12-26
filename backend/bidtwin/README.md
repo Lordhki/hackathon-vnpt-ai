@@ -1,6 +1,6 @@
 # BidTwin
 
-[Chạy demo SQLite và API](demo.md) · [Kiểm kê dữ liệu](audit.md) · [Benchmark dữ liệu chung](shared-report.md)
+[Kiến trúc và nghiệm thu MVP](acceptance.md) · [Chạy demo SQLite và API](demo.md) · [Kiểm kê dữ liệu](audit.md) · [Benchmark trước tích hợp TV1](shared-report.md)
 
 ## Prototype ngoại tuyến
 

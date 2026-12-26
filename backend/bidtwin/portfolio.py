@@ -94,7 +94,8 @@ def recommend(tenders, company, assessments, config, algorithm="milp", seconds=5
             raise ValueError("Expected unique string ID")
         facts = assessments.get(i, {})
         hard = evaluate(t["rule"], facts)
-        rating = score(config["criteria"], facts)
+        rating = (score(config["criteria"], facts) if config["criteria"] or objective == "score"
+                  else dict(criteria={}, coverage=0, points=None))
         detail = details[i] = dict(hard=hard, score=rating)
         required = ["hours", "capital", "deadline"] + (["value"] if objective == "value" else [])
         missing = [key for key in required if t.get(key) is None]

@@ -101,3 +101,6 @@
 .twin td details { min-width: 185px; margin-top: 4px; }
 .twin details p { margin-top: 10px; }
 .twin input[type=checkbox] { accent-color: var(--color-primary); }
+.twin-check { margin-block: 12px; border-top: 1px solid var(--color-border); padding-top: 10px; overflow-wrap: anywhere; }
+.twin .panel { overflow-wrap: anywhere; }
+.twin select { text-overflow: ellipsis; }

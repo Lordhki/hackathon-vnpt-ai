@@ -37,7 +37,7 @@ class SharedPortfolio(unittest.TestCase):
         self.client = self.enterContext(TestClient(app))
 
     def post(self, **changes):
-        response = self.client.post(ENDPOINT, json=changes)
+        response = self.client.post(ENDPOINT, json={"scope": "all", **changes})
         self.assertEqual(response.status_code, 200, response.text[:200])
         return response.json()
 
@@ -116,11 +116,23 @@ class SharedPortfolio(unittest.TestCase):
         self.assertEqual(len(result["greedy"]["ids"]), 1)
         self.assertTrue(any("2026-12-26" in d.get("blocked_if_added", []) for d in result["items"].values()))
 
-    def test_solver_fallback(self):
+    def test_scope_before_scoring(self):
+        default = self.client.post(ENDPOINT, json={"assume": True}).json()
+        self.assertEqual((default["candidates"], default["eligible"]), (7, 5))
+        self.assertEqual({item["sector"] for item in default["items"].values()}, {"Y tế"})
+        multi = self.post(scope="selected", sectors=["Y tế", "CNTT và viễn thông"], assume=True)
+        self.assertEqual(multi["candidates"], 12)
+        self.assertEqual(multi["items"][FIRST.replace("0001", "0002")]["score"]["criteria"]["sector"]["value"], 0)
+        self.assertEqual(self.client.post(ENDPOINT, json={"scope": "selected"}).status_code, 422)
+
+    def test_pulp_missing(self):
         with patch.dict(sys.modules, pulp=None):
             result = self.post(assume=True)
         self.assertEqual(result["status"], "unavailable")
         self.assertTrue(result["greedy"]["ids"])
+
+    @unittest.skipUnless(find_spec("pulp"), "PuLP required to test CBC execution")
+    def test_solver_execution_error(self):
         with patch("bidtwin.portfolio.milp", side_effect=OSError):
             self.assertEqual(self.post(assume=True)["status"], "solver_error")
 
@@ -133,7 +145,7 @@ class SharedPortfolio(unittest.TestCase):
             self.assertEqual((small["candidates"], small["eligible"]), (7, 5))
             self.assertEqual(small["results"][1]["total"], small["results"][2]["total"])
         for hours in (150, 200, 280):
-            args = inputs(data, Scenario(assume=True, hours=hours))
+            args = inputs(data, Scenario(scope="all", assume=True, hours=hours))
             greedy, milp, status = compare(args)
             self.assertEqual(status, "optimal")
             self.assertEqual(violations(args, milp), 0)

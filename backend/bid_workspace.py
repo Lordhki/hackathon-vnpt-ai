@@ -29,6 +29,7 @@ TOPICS = {
     "contract": "Hợp đồng tương tự",
     "personnel": "Nhân sự chủ chốt",
     "security": "Bảo đảm dự thầu",
+    "technical": "Yêu cầu kỹ thuật",
     "documents": "Tài liệu và biểu mẫu",
 }
 # The source publishes these codes without a legend. In the saved forms, 0 comes without a personnel table
@@ -423,7 +424,10 @@ def recognize(path, part, timeout):
         text = ocr_page(path, part.page, timeout)
     except (OSError, subprocess.SubprocessError):
         return part
-    return Part(f"OCR trang {part.page}", text if text.strip() else part.text, part.page, "ocr")
+    # A short text layer can be valid even when the image only yields punctuation.
+    if not any(char.isalnum() for char in text):
+        return part._replace(method="ocr")
+    return Part(f"OCR trang {part.page}", text, part.page, "ocr")
 
 
 @lru_cache(maxsize=64)
@@ -525,6 +529,7 @@ def evidence_items(notice, blocks):
         "contract": r"contractExperience\.(?:contractValue|similarProperties):.*|[^\n]*hợp đồng (?:tương tự|có tính chất tương tự)[^\n]*",
         "personnel": r"Table\[\d+\]\.(?:fullName|qty|txtYear|major):.*|[^\n]*nhân sự chủ chốt[^\n]*",
         "security": r"[^\n]*(?:giá trị bảo đảm dự thầu|hiệu lực của bảo đảm dự thầu|bảo đảm dự thầu không hợp lệ)[^\n]*",
+        "technical": r"[^\n]*(?:yêu cầu kỹ thuật|tiêu chuẩn kỹ thuật|thông số kỹ thuật)[^\n]*",
         "documents": r"[^\n]*(?:tài liệu chứng minh|bằng cấp nhân sự|biên bản nghiệm thu|hồ sơ chứng minh)[^\n]*",
     }
     output = {topic: [] for topic in TOPICS}
@@ -574,6 +579,12 @@ def assess(notice, team):
     blocks, notes = source_blocks(notice)
     evidence = evidence_items(notice, blocks)
     proofs, closing = bid_proof.listed(), closing_day(notice)
+    personnel_flags = {line.strip() for _, _, location, text in blocks if location == "Webform"
+                       for line in text.splitlines() if line.strip().startswith("isPersonnel:")}
+    personnel_conflict = "isPersonnel: 0" in personnel_flags and (
+        len(personnel_flags) > 1 or any(s["quote"] != SWITCHED_OFF["personnel"] for s in evidence["personnel"]))
+    if personnel_conflict:
+        notes.append("Biểu mẫu nhân sự mâu thuẫn, cần đối chiếu lại.")
     requirements = []
     for key, label in TOPICS.items():
         items = evidence[key]
@@ -598,6 +609,8 @@ def assess(notice, team):
             positions = key == "personnel" and any(source["quote"].startswith("Table[") for source in items)
             if minimum is not None or positions:
                 row.update(bid_proof.verdict(key, row["proofs"], row["need"], minimum, provided))
+        if key == "personnel" and personnel_conflict:
+            row.update(state="review", conflict=True)
         requirements.append(row)
     profile_revision = team["revision"]
     underlying = [{"key": row["key"], "state": row["state"], "minimum": row["minimum"],
@@ -608,7 +621,10 @@ def assess(notice, team):
         # Added only when present, so decisions saved before the team had any proof keep their fingerprint.
         if bid_proof.used(row["proofs"]):
             entry["proofs"] = bid_proof.used(row["proofs"])
-    base_fingerprint = fingerprint_for([profile_revision, underlying, notice["closes_at"]])
+    # A confirmation belongs to one supplier, revision, and extracted set of terms.
+    base_fingerprint = fingerprint_for([notice.get("source"), notice["code"], notice["version"], notes,
+                                        profile_revision, underlying, [row["need"] for row in requirements],
+                                        notice["closes_at"]])
     checks = requirement_checks(notice["code"], notice["version"], base_fingerprint)
     for row in requirements:
         row["confirmation"] = checks.get(row["key"], "")
@@ -618,7 +634,7 @@ def assess(notice, team):
     newer = next(iter(notice.get("saved_versions", ())), {}).get("version")
     newer_saved = bool(newer and newer != notice["version"])
     go_available = bool(eligibility == "open" and not newer_saved and notice["version"] != "unknown"
-                        and all(row["confirmation"] and row["sources"] and row["state"] not in UNPROVEN
+                        and all(row["confirmation"] and row["sources"] and not row.get("conflict") and row["state"] not in UNPROVEN
                                 for row in requirements))
     state = "no_go" if any(row["state"] == "below" for row in requirements) else "review"
     return {"requirements": requirements, "suggestion": state, "fingerprint": fingerprint,

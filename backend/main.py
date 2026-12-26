@@ -411,7 +411,7 @@ def bid_requirement(code: str, version: str, key: str, body: BidRequirementCheck
     if body.fingerprint != analysis["base_fingerprint"]:
         raise HTTPException(409, "Căn cứ đã thay đổi. Tải lại trước khi lưu xác nhận.")
     row = next((row for row in analysis["requirements"] if row["key"] == key), None)
-    if not row or not row["sources"] or row["state"] in bid_workspace.UNPROVEN or not body.note.strip():
+    if not row or row.get("conflict") or not row["sources"] or row["state"] in bid_workspace.UNPROVEN or not body.note.strip():
         raise HTTPException(422, "Cần trích đoạn và minh chứng đủ trước khi xác nhận.")
     try:
         bid_workspace.save_requirement_check(code, version, key, body.fingerprint, body.note.strip(),

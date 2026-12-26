@@ -10,7 +10,7 @@ from bid_workspace import (UNREADABLE, VIETNAM, assess, deadline, needs_ocr, ope
 from procurement import DATA, DB, catalog_db, collection_file, list_notices, notice_detail
 
 OCR_TIMEOUT = 60
-COLUMNS = ("Mã", "Đóng thầu", "Doanh thu", "Hợp đồng", "Nhân sự", "Bảo đảm", "Tài liệu")
+COLUMNS = ("Mã", "Đóng thầu", "Doanh thu", "Hợp đồng", "Nhân sự", "Bảo đảm", "Kỹ thuật", "Tài liệu")
 
 
 def read_files(again):
@@ -66,7 +66,7 @@ def report(open_on):
     print(f"Còn nhận hồ sơ ngày {open_on:%d/%m/%Y}: {len(rows)} gói, {readable} gói đọc được điều kiện.")
     if not rows:
         return
-    layout = "{:<14}{:<12}" + "{:<11}" * 5
+    layout = "{:<14}{:<12}" + "{:<11}" * (len(COLUMNS) - 2)
     print(layout.format(*COLUMNS).rstrip())
     for notice, analysis in rows:
         closes = deadline(notice).astimezone(VIETNAM)
