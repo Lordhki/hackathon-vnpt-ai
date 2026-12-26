@@ -1,3 +1,4 @@
+import json
 import unittest
 from datetime import date
 from pathlib import Path
@@ -12,7 +13,7 @@ import procurement
 from procurement_decision import decision_fields
 from import_dauthau import ImportQuotaError, candidate, discover, import_notice
 from import_muasamcong import normalize
-from main import app
+from main import DATA, app
 
 
 class ProcurementTests(unittest.IsolatedAsyncioTestCase):
@@ -162,6 +163,11 @@ class ProcurementTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((await client.get("/api/procurement/notices?limit=101")).status_code, 422)
             self.assertEqual((await client.get(f"/api/procurement/notices/{code}/01")).status_code, 404)
             self.assertEqual((await client.get("/api/public-tenders")).status_code, 200)
+
+    async def test_saved_json_is_served_as_utf8(self):
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            result = await client.get("/api/benchmark")
+        self.assertEqual(result.json(), json.loads((DATA / "benchmark.json").read_bytes()))
 
     async def test_download_rejects_html_and_redirect(self):
         url = "https://muasamcong.mof.gov.vn/file"

@@ -121,7 +121,7 @@ def partitions(db, limit):
 def read_challenge():
     return [
         json.loads(line)
-        for line in (HERE / "challenge.jsonl").read_text().splitlines()
+        for line in (HERE / "challenge.jsonl").read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
 
@@ -241,7 +241,7 @@ def train(args):
 
 
 def infer(args):
-    metadata = json.loads((args.out / "evaluation.json").read_text())
+    metadata = json.loads((args.out / "evaluation.json").read_text(encoding="utf-8"))
     if metadata["revision"] != REVISION or metadata["base"] != BASE_ID:
         raise ValueError("Adapter không khớp checkpoint.")
     model = ClauseClassifier(args.base).to(args.device)

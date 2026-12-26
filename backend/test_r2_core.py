@@ -1,4 +1,5 @@
 import os
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -16,7 +17,7 @@ class RoundTwoFlow(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         db = Path(folder.name) / "demo.sqlite3"
-        with sqlite3.connect(db) as c:
+        with closing(sqlite3.connect(db)) as c, c:
             c.execute("PRAGMA foreign_keys=ON")
             apply(c, 500)
         for patcher in (
@@ -189,7 +190,7 @@ class RoundTwoFlow(unittest.TestCase):
         self.assertEqual(result["method"], "rules")
         self.assertAlmostEqual(result["award_net_vnd"], 765 / 1.05)
         top = self.client.get("/api/r2/matches").json()["items"][:3]
-        with sqlite3.connect(os.environ["BIDSPHERE_DB"]) as db:
+        with closing(sqlite3.connect(os.environ["BIDSPHERE_DB"])) as db:
             reviewed = set(
                 r[0]
                 for r in db.execute(

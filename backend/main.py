@@ -87,7 +87,7 @@ def portfolio(budget: Budget):
 
 @app.get("/api/reference-pdf")
 def reference_pdf():
-    source = json.loads((DATA / "sources.json").read_text())["development"]
+    source = json.loads((DATA / "sources.json").read_text(encoding="utf-8"))["development"]
     path = DATA / source["file"]
     if not path.is_file():
         raise HTTPException(404, "Tệp PDF nguồn chưa được tải.")
@@ -95,7 +95,7 @@ def reference_pdf():
 
 
 def public_tenders():
-    return json.loads((DATA / "public_tenders.json").read_text())
+    return json.loads((DATA / "public_tenders.json").read_text(encoding="utf-8"))
 
 
 @app.get("/api/public-tenders")
@@ -130,7 +130,7 @@ def public_preview(tender_id: str, page: int):
 def reference_preview(page: int):
     if not 1 <= page <= 142:
         raise HTTPException(404, "Không tìm thấy trang tài liệu.")
-    path = DATA / json.loads((DATA / "sources.json").read_text())["development"]["file"]
+    path = DATA / json.loads((DATA / "sources.json").read_text(encoding="utf-8"))["development"]["file"]
     return preview_page(path, page)
 
 
@@ -155,7 +155,7 @@ def read_fields(path: Path):
 
 @app.get("/api/reading")
 def reading():
-    source = json.loads((DATA / "sources.json").read_text())["development"]
+    source = json.loads((DATA / "sources.json").read_text(encoding="utf-8"))["development"]
     fields = read_fields(DATA / source["file"])
     with closing(store()) as conn:
         edits = dict(conn.execute("SELECT key, value FROM readings"))
@@ -181,7 +181,7 @@ def benchmark():
     path = DATA / "benchmark.json"
     if not path.exists():
         raise HTTPException(404, "Chưa có lần chạy kiểm thử.")
-    return json.loads(path.read_text())
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 @app.get("/api/procurement/notices")

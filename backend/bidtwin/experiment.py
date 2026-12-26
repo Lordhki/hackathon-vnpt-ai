@@ -10,7 +10,7 @@ from .synthetic import fixture, scenarios, RULE, CRITERIA, verified
 
 
 def regression():
-    cases = json.loads((Path(__file__).resolve().parents[2] / "data/benchmark.json").read_text())
+    cases = json.loads((Path(__file__).resolve().parents[2] / "data/benchmark.json").read_text(encoding="utf-8"))
     for case in cases["portfolio"]:
         jobs = [t for t in TENDERS if t["id"] != case["excluded"]]
         old = choose(jobs, case["hours"], case["capital"])

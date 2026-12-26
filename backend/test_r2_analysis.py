@@ -3,6 +3,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,7 +18,7 @@ class AnalysisAcceptance(unittest.TestCase):
     def setUpClass(cls):
         cls.directory = tempfile.TemporaryDirectory()
         cls.db = Path(cls.directory.name) / "analysis.sqlite3"
-        with sqlite3.connect(cls.db) as db:
+        with closing(sqlite3.connect(cls.db)) as db, db:
             db.execute("PRAGMA foreign_keys=ON")
             apply(db, 500)
         cls.app = FastAPI()
@@ -41,7 +42,7 @@ class AnalysisAcceptance(unittest.TestCase):
         result = self.get("organizations", org="NT-08", role="Nhà thầu").json()[
             "detail"
         ]
-        with sqlite3.connect(self.db) as db:
+        with closing(sqlite3.connect(self.db)) as db:
             bids, lots, wins, value = db.execute(
                 "SELECT count(distinct code),count(*),sum(won),sum(price*won) FROM demo2_offer WHERE bidder='NT-08'"
             ).fetchone()

@@ -31,6 +31,15 @@ Mỗi lần chạy backend:
 backend/.venv/bin/uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
 ```
 
+Trên Windows, dùng PowerShell. `PYTHONUTF8` giúp đọc và in tiếng Việt đúng:
+
+```powershell
+uv venv backend/.venv --python 3.12
+uv pip install --python backend/.venv/Scripts/python.exe -r backend/requirements.txt
+$env:PYTHONUTF8 = "1"
+backend/.venv/Scripts/python.exe -m uvicorn main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
+
 Mở [Swagger tại 127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) để kiểm tra backend. Backend dùng sẵn `data/workspace.sqlite3` và kho `data/collections/`. Cài Poppler (`pdftotext`, `pdftoppm`) khi cần đọc hoặc xem trước PDF. Để thử ghi với database riêng, thêm `BIDSPHERE_DB=data/workspace-local.sqlite3` trước lệnh khởi động sau khi tạo bản sao.
 
 ### Terminal 2 · Chạy frontend (FE)

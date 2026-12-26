@@ -7,7 +7,7 @@ DATA = Path(__file__).resolve().parents[1] / "data"
 
 
 def main():
-    for source in json.loads((DATA / "public_tenders.json").read_text()):
+    for source in json.loads((DATA / "public_tenders.json").read_text(encoding="utf-8")):
         path = DATA / source["file"]
         if path.exists():
             continue
