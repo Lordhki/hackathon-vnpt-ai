@@ -368,7 +368,7 @@ def read_saved(path, modified_ns, size):
     if path.suffix != ".pdf":
         return office_blocks(path)
     process = subprocess.run(
-        ["pdftotext", "-f", "1", "-l", "40", "-layout", str(path), "-"],
+        ["pdftotext", "-f", "1", "-l", "40", "-layout", "-enc", "UTF-8", str(path), "-"],
         capture_output=True, check=True, timeout=TIMEOUT,
     )
     pages = process.stdout.decode("utf-8", "replace").split("\f")

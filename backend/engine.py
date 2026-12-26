@@ -52,7 +52,7 @@ FIELDS = {
 
 def extract(path):
     raw = subprocess.run(
-        ["pdftotext", "-layout", str(path), "-"], capture_output=True, check=True, timeout=20
+        ["pdftotext", "-layout", "-enc", "UTF-8", str(path), "-"], capture_output=True, check=True, timeout=20
     ).stdout.decode("utf-8")
     if not raw.strip(" \n\t\f"):
         raise ValueError("PDF chưa có lớp chữ. Hãy dùng bản PDF có thể chọn văn bản.")

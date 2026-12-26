@@ -1,0 +1,58 @@
+import shutil
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import bid_workspace
+import engine
+from procurement_decision import decision_fields
+
+
+def sample_pdf(path, pages):
+    """Write a PDF with the given page texts. An empty text makes a page without a text layer."""
+    letters = sorted(set("".join(pages)) - {"\n"})
+    codes = {letter: f"{number:02X}" for number, letter in enumerate(letters, 1)}
+    names = "\n".join(f"1 beginbfchar <{codes[letter]}> <{ord(letter):04X}> endbfchar" for letter in letters)
+    streams = ["/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /Test def /CMapType 2 def\n"
+               f"1 begincodespacerange <00> <FF> endcodespacerange\n{names}\nendcmap end end"]
+    for text in pages:
+        lines = " T* ".join(f"<{''.join(codes[letter] for letter in line)}> Tj" for line in text.split("\n") if line)
+        streams.append(f"BT /F1 11 Tf 14 TL 40 780 Td {lines} ET" if lines else "")
+    count = len(pages)
+    kids = " ".join(f"{4 + 2 * index} 0 R" for index in range(count))
+    objects = ["<< /Type /Catalog /Pages 2 0 R >>",
+               f"<< /Type /Pages /Count {count} /Kids [{kids}] /MediaBox [0 0 595 842] "
+               "/Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /ToUnicode 3 0 R "
+               f"/FirstChar 1 /LastChar {len(letters)} /Widths [{'500 ' * len(letters)}] >> >> >> >>"]
+    for index, stream in enumerate(streams):
+        if index:
+            objects.append(f"<< /Type /Page /Parent 2 0 R /Contents {3 + 2 * index} 0 R >>")
+        objects.append(f"<< /Length {len(stream)} >>\nstream\n{stream}\nendstream")
+    body, offsets = "%PDF-1.4\n", []
+    for number, content in enumerate(objects, 1):
+        offsets.append(len(body))
+        body += f"{number} 0 obj\n{content}\nendobj\n"
+    table = "".join(f"{offset:010d} 00000 n \n" for offset in offsets)
+    path.write_bytes(f"{body}xref\n0 {len(objects) + 1}\n0000000000 65535 f \n{table}"
+                     f"trailer << /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{len(body)}\n%%EOF\n".encode("ascii"))
+    return path
+
+
+@unittest.skipUnless(shutil.which("pdftotext"), "Cần pdftotext để đọc PDF")
+class PdfReadingTests(unittest.TestCase):
+    def setUp(self):
+        temporary = TemporaryDirectory()
+        self.addCleanup(temporary.cleanup)
+        self.root = Path(temporary.name)
+
+    def test_every_reader_keeps_vietnamese_letters(self):
+        path = sample_pdf(self.root / "mau.pdf", [
+            "YÊU CẦU VỀ KỸ THUẬT\n1. Nhà thầu trúng thầu: Công ty Kiểm thử\n"
+            "Giá trị bảo đảm dự thầu: 12.500.000 đồng"])
+        self.assertIn("YÊU CẦU VỀ KỸ THUẬT", bid_workspace.read_saved(path, 1, 1)[0][1])
+        self.assertEqual(decision_fields(path, 1, 1)[0]["value"][:16], "Công ty Kiểm thử")
+        self.assertEqual([field["value"] for field in engine.extract(path)], [12500000])
+
+
+if __name__ == "__main__":
+    unittest.main()

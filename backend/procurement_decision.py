@@ -29,7 +29,7 @@ DONG = re.compile(r"^(\d{1,3}(?:\.\d{3})+|\d+)\s*(?:đồng|VNĐ|VND)(?=\W|$)", 
 def decision_fields(path, modified_ns, size):
     try:
         text = subprocess.run(
-            ["pdftotext", "-f", "1", "-l", "6", "-layout", str(path), "-"],
+            ["pdftotext", "-f", "1", "-l", "6", "-layout", "-enc", "UTF-8", str(path), "-"],
             capture_output=True, check=True, timeout=4,
         ).stdout.decode("utf-8", errors="replace")
     except (OSError, subprocess.SubprocessError):
