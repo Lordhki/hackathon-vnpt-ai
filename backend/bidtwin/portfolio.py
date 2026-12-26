@@ -1,4 +1,4 @@
-"""Offline portfolio recommendations. All money in millions of VND."""
+"""Offline portfolio recommendations. Use one integer money unit per run (demo2 VND, prototype millions)."""
 from datetime import date
 from itertools import combinations
 from time import monotonic
@@ -40,7 +40,7 @@ def exhaustive(ids, reward, constraints):
                     key=rank))
 
 
-def milp(ids, reward, constraints, seconds):
+def milp(ids, reward, constraints, seconds, break_ties=True):
     import pulp as lp
 
     end = monotonic() + seconds
@@ -58,7 +58,7 @@ def milp(ids, reward, constraints, seconds):
     for start in range(0, len(ids), 16):
         phases.append({i: 1 << (15 - j) for j, i in enumerate(ids[start:start + 16])})
     chosen = greedy(ids, reward, constraints)
-    for weights in phases:
+    for weights in (phases if break_ties else [reward]):
         if not any(weights.values()):
             continue
         objective = linear(weights)
@@ -123,7 +123,7 @@ def recommend(tenders, company, assessments, config, algorithm="milp", seconds=5
     elif algorithm == "exhaustive":
         chosen, status = exhaustive(*args), "optimal"
     elif algorithm == "milp":
-        chosen, status = milp(*args, seconds)
+        chosen, status = milp(*args, seconds, config.get("break_ties", True))
     else:
         raise ValueError("Unknown algorithm")
     usage = {}

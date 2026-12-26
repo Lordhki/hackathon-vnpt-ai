@@ -13,6 +13,7 @@ from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
 from engine import choose
+from bidtwin.integration import Scenario, run as run_bidtwin
 from bid_workspace import case_queue, workspace_tables
 from procurement import list_notices, notice_detail
 
@@ -418,6 +419,16 @@ def download(code: str, version: str):
                 "Content-Security-Policy": "sandbox",
             },
         )
+
+
+@router.post("/portfolio/bidtwin")
+def bidtwin(body: Scenario):
+    with database() as db:
+        db.execute("BEGIN")
+        try:
+            return run_bidtwin(db, current_profile(db), body)
+        except ValueError as error:
+            raise HTTPException(422, str(error)) from error
 
 
 @router.get("/portfolio")

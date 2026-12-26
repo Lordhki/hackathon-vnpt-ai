@@ -5,6 +5,7 @@ import { Input } from '@/components/ui/input'
 import { api } from './api'
 import { jsonRequest, useBidData } from './bidApi'
 import { Pending } from './BidWorkspace'
+import { SharedPortfolio } from './SharedPortfolio'
 
 type EvidenceStatus = 'verified' | 'pending' | 'rejected'
 type Scenario = {
@@ -27,6 +28,17 @@ function ResourceUse({ label, used, limit, format }: {
 }
 
 export function BidPortfolio() {
+  const [shared, setShared] = useState(false)
+  return <>
+    <div className="actions bid-view-switch" role="group" aria-label="Dữ liệu mô phỏng">
+      <Button variant={shared ? "outline" : "default"} aria-pressed={!shared} onClick={() => setShared(false)}>Mô phỏng A–D</Button>
+      <Button variant={shared ? "default" : "outline"} aria-pressed={shared} onClick={() => setShared(true)}>BidTwin · Dữ liệu chung</Button>
+    </div>
+    {shared ? <SharedPortfolio /> : <ClassicPortfolio />}
+  </>
+}
+
+function ClassicPortfolio() {
   const data = useBidData<Scenario>('workspace')
   if (!data.data) return <Pending {...data} />
   return <SimulationForm initial={data.data} />

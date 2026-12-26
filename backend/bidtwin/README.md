@@ -1,6 +1,10 @@
-# BidTwin thử nghiệm ngoại tuyến
+# BidTwin
 
-Mốc so sánh `8985aba`. Chạy từ `backend/` với Python 3.12 và môi trường riêng. PuLP dùng CBC đi kèm trên Linux x86-64 đã thử. API không cần cài solver.
+[Chạy demo SQLite và API](demo.md) · [Kiểm kê dữ liệu](audit.md) · [Benchmark dữ liệu chung](shared-report.md)
+
+## Prototype ngoại tuyến
+
+Mốc so sánh `8985aba`. Chạy từ `backend/` với Python 3.12 và môi trường riêng. PuLP dùng CBC đi kèm trên Linux x86-64 đã thử. Bộ cài backend đã bao gồm PuLP cho demo R2.
 
 ```bash
 python -m pip install -r requirements-import.txt -r bidtwin/requirements.txt
@@ -23,7 +27,7 @@ print(result["ids"], result["usage"], result["details"]["T000"])
 
 ## Hợp đồng đề xuất
 
-Các dict/list tương thích JSON. Đơn vị tiền của value và capital là **triệu VND nguyên**, giờ công chuẩn bị là số nguyên. Không tự làm tròn dữ liệu thật. Cần thống nhất đơn vị nhỏ hơn trước khi nhập số lẻ.
+Các dict/list tương thích JSON. Trong prototype cũ, đơn vị tiền của value và capital là **triệu VND nguyên**, giờ công chuẩn bị là số nguyên. Không tự làm tròn dữ liệu thật. Adapter R2 dùng VND nguyên xuyên suốt một lần chạy.
 
 | Đầu vào | Trường và ý nghĩa |
 |---|---|

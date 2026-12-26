@@ -92,3 +92,12 @@
 @media (max-width: 560px) {
   .resource-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+.twin fieldset { display: grid; min-width: 0; gap: 12px; }
+.twin .filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr)); margin: 0; }
+.twin-days { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-top: 10px; }
+.workspace .twin td { white-space: normal; min-width: 115px; vertical-align: top; }
+.twin th { vertical-align: top; min-width: 150px; }
+.twin td details { min-width: 185px; margin-top: 4px; }
+.twin details p { margin-top: 10px; }
+.twin input[type=checkbox] { accent-color: var(--color-primary); }

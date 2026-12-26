@@ -91,3 +91,18 @@ Hàng đợi ưu tiên gói còn hạn, mở nhóm cần rà khi chưa có đầ
 ### Mật độ và cỡ chữ
 
 Hàng đợi và một gói đang rà dùng khung rộng hơn, chữ lớn hơn. Danh mục dự kiến đặt phần mô phỏng cạnh gói và minh chứng trên màn rộng. Khung kết quả xếp dọc khi hẹp.
+
+## Danh mục dự kiến · BidTwin R2 (26/12/2026)
+
+Chuyên viên so căn cứ từng gói và trưởng nhóm thử phân bổ nguồn lực trước khi quyết định. Giữ lối Không gian dự thầu → /du-thau/danh-muc. A–D mặc định và dữ liệu chung là hai bộ mô phỏng riêng. Không thêm tuyến, không ghi quyết định. Dùng hồ sơ R2 của đội, lô demo2 theo ngày chụp và đúng bản phát hành. Nghiệm thu bằng danh mục rỗng khi thiếu minh chứng, so hai thuật toán cùng giới hạn, kiểm lý do và thay đổi khi chỉnh lịch, quay lại A–D vẫn ra A+B.
+
+Wireframe đã đối chiếu với sơ đồ trang và luồng trên
+
+    [A–D | BidTwin dữ liệu chung]
+    [Ngày chụp · hồ sơ · phạm vi · giả định]
+    [Vốn · giờ · lịch ngày] [Mục tiêu · trọng số] [Chạy]
+    [Số gói qua mỗi bước · so MILP và Greedy · thay đổi so với lần trước]
+    [Gói/bản · hạn · nhu cầu · trạng thái · điểm/phủ · lý do]
+       ↳ Mở chi tiết điều khoản, bằng chứng và đóng góp điểm
+
+Đổi cấu hình cần chạy lại. Phân biệt lỗi tải/cấu hình, thiếu căn cứ, không đủ điều kiện, vượt nguồn lực và CBC không hoàn tất. Khi hẹp, xếp dọc và cuộn trong bảng. Kiểm bằng Playwright và benchmark SQLite.
