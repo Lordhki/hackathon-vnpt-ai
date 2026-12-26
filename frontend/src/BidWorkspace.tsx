@@ -16,9 +16,12 @@ const requirementNames = {
 type RequirementKey = keyof typeof requirementNames
 type Task = { requirement: RequirementKey; owner: string; due_on: string | null; done: number; revision: number }
 type Source = { label: string; location: string; page: number | null; quote: string; link: string; item_key: string }
+type Proof = { id: number; title: string; holder: string; value_vnd: number | null; usable: boolean; reason: string; link: string | null }
 type Requirement = {
-  key: RequirementKey; label: string; state: 'missing_source' | 'not_required' | 'review' | 'below' | 'value_met' | 'missing_profile'
-  minimum: number | null; provided: number | null; sources: Source[]; confirmation: string
+  key: RequirementKey; label: string
+  state: 'missing_source' | 'not_required' | 'review' | 'below' | 'declared' | 'value_met' | 'missing_profile'
+  minimum: number | null; provided: number | null; provided_by: 'proof' | 'profile' | null
+  sources: Source[]; proofs: Proof[]; gap: string; confirmation: string
 }
 type Decision = 'go' | 'no_go' | 'review'
 type Review = { decision: Decision; note: string; updated_at: string; reviewer: string; revision: string }
@@ -36,6 +39,7 @@ const decisionLabels = { go: 'Tham gia', no_go: 'Không tham gia', review: 'Cầ
 const requirementLabels = {
   missing_source: 'Chưa có căn cứ', review: 'Cần xác minh', below: 'Không đạt ngưỡng',
   value_met: 'Đạt ngưỡng số · cần xác minh', missing_profile: 'Thiếu minh chứng', not_required: 'Không yêu cầu · cần xác minh',
+  declared: 'Đạt theo số tự khai · thiếu minh chứng',
 }
 const shortDay = (day: string) => day.split('-').reverse().join('/')
 const reviewTime = (stamp: string) => formatTime(stamp.includes('+') ? stamp : stamp.replace(' ', 'T') + 'Z')
@@ -178,6 +182,7 @@ export function BidCase({ code, version }: { code: string; version: string }) {
   const firstBlocker = data?.requirements.find(item => item.state === 'below')
     ?? data?.requirements.find(item => !item.confirmation)
   const row = data?.requirements.find(item => item.key === selected) ?? firstBlocker ?? data?.requirements[0]
+  const needsProof = row?.state === 'missing_profile' || row?.state === 'declared'
   useEffect(() => {
     const syncHash = () => setSelected(location.hash.slice(1) as RequirementKey)
     window.addEventListener('hashchange', syncHash)
@@ -235,8 +240,8 @@ export function BidCase({ code, version }: { code: string; version: string }) {
           <section className="bid-evidence" aria-label="Căn cứ của điều kiện">
             <h3 className="bid-subhead">{row.label}</h3>
             {row.minimum !== null && <p>Ngưỡng <strong>{formatPrice(row.minimum, 'VND')}</strong>
-              {row.provided !== null && <> · Đã khai <strong>{formatPrice(row.provided, 'VND')}</strong></>}</p>}
-            {row.state === 'missing_profile' && <p><a className="row-link" href={'/nang-luc#' + (row.key === 'security' ? 'documents' : row.key)}>Bổ sung trong Hồ sơ năng lực</a></p>}
+              {row.provided !== null && <> · {row.provided_by === 'proof' ? 'Theo minh chứng' : 'Đã khai'} <strong>{formatPrice(row.provided, 'VND')}</strong></>}</p>}
+            {needsProof && <p><a className="row-link" href={'/nang-luc#' + (row.key === 'security' ? 'documents' : row.key)}>Bổ sung trong Hồ sơ năng lực</a></p>}
             {row.sources.length ? row.sources.map((source, index) =>
               <blockquote className="bid-source" key={index}><p>{source.quote}</p>
                 <footer><a className="row-link" href={source.link} target="_blank" rel="noreferrer">
@@ -244,13 +249,14 @@ export function BidCase({ code, version }: { code: string; version: string }) {
                   {' '}<ExternalLink size={12} aria-hidden="true" />
                 </a></footer>
               </blockquote>) : <p className="empty">Chưa đọc được căn cứ cho điều kiện này từ bản lưu.</p>}
+            <TeamProof row={row} />
             <a className="row-link bid-checklist-link" href="#checklist" onClick={event => {
               event.preventDefault()
               const checklist = document.getElementById('checklist')
               checklist?.focus({ preventScroll: true })
               checklist?.scrollIntoView()
             }}>Mở checklist cho điều kiện này</a>
-            {row.sources.length > 0 && row.state !== 'below' && row.state !== 'missing_profile' &&
+            {row.sources.length > 0 && row.state !== 'below' && !needsProof &&
               <ConfirmRequirement key={row.key + data.fingerprint} root={root} row={row}
                 fingerprint={data.base_fingerprint} reload={result.refresh} />}
           </section>
@@ -278,6 +284,19 @@ export function BidCase({ code, version }: { code: string; version: string }) {
       </section>
     </>}
   </div>
+}
+
+function TeamProof({ row }: { row: Requirement }) {
+  if (!row.gap && !row.proofs.length) return null
+  return <>
+    <h4 className="bid-subhead">Minh chứng của đội</h4>
+    {row.gap && <p>{row.gap}</p>}
+    <ul className="bid-case-list">{row.proofs.map(proof => <li key={proof.id}>
+      <div>{proof.link ? <a className="row-link" href={proof.link} target="_blank" rel="noreferrer">{proof.title}</a> : <strong>{proof.title}</strong>}
+        <small>{[proof.holder, proof.value_vnd !== null && formatPrice(proof.value_vnd, 'VND')].filter(Boolean).join(' · ')}</small></div>
+      <span>{!proof.usable && 'Không tính: '}{proof.reason}</span>
+    </li>)}</ul>
+  </>
 }
 
 function ConfirmRequirement({ root, row, fingerprint, reload }: {

@@ -7,7 +7,7 @@ import re
 import subprocess
 import unicodedata
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from math import isfinite
 from statistics import quantiles
@@ -19,6 +19,7 @@ from zipfile import BadZipFile, ZipFile
 from urllib.parse import quote
 from zoneinfo import ZoneInfo
 
+import bid_proof
 from procurement import DATA, catalog_db, collection_file, list_notices, notice_detail, notice_material
 
 VIETNAM = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -33,6 +34,8 @@ TOPICS = {
 # The source publishes these codes without a legend. In the saved forms, 0 comes without a personnel table
 # and 1 comes with one, so 0 is shown as "not required" and a reviewer still has to confirm it.
 SWITCHED_OFF = {"personnel": "isPersonnel: 0"}
+# A person may confirm a condition only after leaving these states.
+UNPROVEN = ("below", "declared", "missing_profile")
 TIMEOUT = 8
 READ_TIMEOUT = 30
 SCAN_LETTERS = 100
@@ -147,6 +150,8 @@ def save_review(code, version, fingerprint, decision, note, *, expected=None, ch
             raise ValueError("Quyết định đã được cập nhật. Tải lại trước khi lưu.")
         if snapshot and snapshot["profile_revision"] != fingerprint_for(read_profile(conn)):
             raise ValueError("Hồ sơ năng lực đã được cập nhật. Tải lại trước khi lưu.")
+        if snapshot and any(bid_proof.moved(conn, row["proofs"]) for row in snapshot["requirements"]):
+            raise ValueError("Minh chứng đã được cập nhật. Tải lại trước khi lưu.")
         if snapshot:
             checks = dict(conn.execute("""SELECT requirement, note FROM bid_requirement_check
                 WHERE code=? AND version=? AND fingerprint=?""",
@@ -176,17 +181,25 @@ def add_case(code, version):
         conn.execute("INSERT OR IGNORE INTO bid_case(code, version) VALUES (?, ?)", (code, version))
 
 
+def proofs_changed(requirements, proofs, closing):
+    """Whether a saved decision would now rest on other proof. Decisions from before there was any proof are left alone."""
+    return any(bid_proof.used(row["proofs"]) != bid_proof.used(bid_proof.matched(row["key"], proofs, row["need"], closing))
+               for row in requirements if row.get("need") is not None)
+
+
 def case_queue():
     with catalog_db() as conn:
         workspace_tables(conn)
         team_revision = fingerprint_for(read_profile(conn))
         rows = conn.execute("""SELECT tracked.code, tracked.version, r.decision
             , json_extract(h.payload, '$.basis.profile_revision') AS reviewed_profile
+            , json_extract(h.payload, '$.basis.requirements') AS reviewed_requirements
             FROM (SELECT code, version FROM bid_case UNION SELECT code, version FROM bid_review) tracked
             LEFT JOIN bid_review r USING (code, version)
             LEFT JOIN bid_review_history h ON (h.code, h.version, h.reviewed_at) = (r.code, r.version, r.updated_at)
             ORDER BY tracked.code, tracked.version""").fetchall()
         tasks = conn.execute("""SELECT * FROM bid_task ORDER BY due_on IS NULL, due_on, requirement""").fetchall()
+    proofs = bid_proof.listed()
     by_case = {}
     for task in tasks:
         by_case.setdefault((task["code"], task["version"]), []).append(dict(task))
@@ -198,7 +211,9 @@ def case_queue():
             items.append({"code": code, "version": version, "decision": row["decision"],
                           "name": notice["name"], "closes_at": notice["closes_at"],
                           "budget": notice.get("price") if notice.get("price_unit") == "VND" else None,
-                          "profile_changed": bool(row["decision"] and row["reviewed_profile"] != team_revision),
+                          "profile_changed": bool(row["decision"] and (
+                              row["reviewed_profile"] != team_revision
+                              or proofs_changed(json.loads(row["reviewed_requirements"] or "[]"), proofs, closing_day(notice)))),
                           "newer_saved": notice["saved_versions"][0]["version"] != version,
                           "tasks": by_case.get((code, version), [])})
     return {"items": items, "today": datetime.now(VIETNAM).date().isoformat()}
@@ -248,14 +263,15 @@ def requirement_checks(code, version, fingerprint):
             WHERE code=? AND version=? AND fingerprint=?""", (code, version, fingerprint)).fetchall())
 
 
-def save_requirement_check(code, version, key, fingerprint, note, expected, team_revision):
+def save_requirement_check(code, version, key, fingerprint, note, expected, team_revision, proofs=()):
     with catalog_db() as conn:
         workspace_tables(conn)
         conn.execute("BEGIN IMMEDIATE")
         current = conn.execute("""SELECT note FROM bid_requirement_check
             WHERE code=? AND version=? AND requirement=? AND fingerprint=?""",
             (code, version, key, fingerprint)).fetchone()
-        if (current["note"] if current else "") != expected or fingerprint_for(read_profile(conn)) != team_revision:
+        if (current["note"] if current else "") != expected or fingerprint_for(read_profile(conn)) != team_revision \
+                or bid_proof.moved(conn, proofs):
             raise ValueError("Căn cứ đã thay đổi. Tải lại trước khi lưu xác nhận.")
         conn.execute("INSERT OR REPLACE INTO bid_requirement_check VALUES (?, ?, ?, ?, ?)",
                      (code, version, key, fingerprint, note))
@@ -533,9 +549,31 @@ def evidence_items(notice, blocks):
     return output
 
 
+def form_number(blocks, name, low, high):
+    """A whole number that the webform states once. None when it is absent, out of range or differs between lots."""
+    found = {int(value) for _, _, location, text in blocks if location == "Webform"
+             for value in re.findall(rf"^\s*{re.escape(name)}:\s*(\d{{1,4}})\s*$", text, re.M)}
+    value = found.pop() if len(found) == 1 else 0
+    return value if low <= value <= high else None
+
+
+def proof_need(key, blocks, closing, minimum):
+    """Which proof one tender accepts: the years of the reports, or the first year and the value of a contract.
+
+    Three years are assumed when the form gives no number, and "stated" tells the reader so.
+    """
+    if key == "revenue":
+        count = form_number(blocks, "averageRevenue.revenueYear", 1, 10)
+        return {"years": bid_proof.report_years(closing, count or 3) if closing else [], "stated": count is not None}
+    if key == "contract":
+        return {"since": form_number(blocks, "contractExperience.experienceYear", 1990, 2100), "minimum": minimum}
+    return {}
+
+
 def assess(notice, team):
     blocks, notes = source_blocks(notice)
     evidence = evidence_items(notice, blocks)
+    proofs, closing = bid_proof.listed(), closing_day(notice)
     requirements = []
     for key, label in TOPICS.items():
         items = evidence[key]
@@ -551,17 +589,25 @@ def assess(notice, team):
         state = "missing_source" if not items else "review"
         if items and items[0]["quote"] == SWITCHED_OFF.get(key):
             state = "not_required"
-        if minimum is not None and provided is not None:
-            state = "below" if provided < minimum else "value_met"
-        elif minimum is not None:
-            state = "missing_profile"
-        requirements.append({"key": key, "label": label, "state": state, "minimum": minimum,
-                             "provided": provided, "sources": items})
+        row = {"key": key, "label": label, "state": state, "minimum": minimum, "provided": provided,
+               "provided_by": None if provided is None else "profile", "sources": items, "need": None, "proofs": [], "gap": ""}
+        if key in bid_proof.NEEDED and state == "review":
+            row["need"] = proof_need(key, blocks, closing, minimum)
+            row["proofs"] = bid_proof.matched(key, proofs, row["need"], closing)
+            # Without a threshold or a table of positions, only a person can tell whether the condition applies.
+            positions = key == "personnel" and any(source["quote"].startswith("Table[") for source in items)
+            if minimum is not None or positions:
+                row.update(bid_proof.verdict(key, row["proofs"], row["need"], minimum, provided))
+        requirements.append(row)
     profile_revision = team["revision"]
     underlying = [{"key": row["key"], "state": row["state"], "minimum": row["minimum"],
                    "provided": row["provided"], "sources": [
                        {key: source[key] for key in ("item_key", "quote", "location", "page")} for source in row["sources"]
                    ]} for row in requirements]
+    for entry, row in zip(underlying, requirements):
+        # Added only when present, so decisions saved before the team had any proof keep their fingerprint.
+        if bid_proof.used(row["proofs"]):
+            entry["proofs"] = bid_proof.used(row["proofs"])
     base_fingerprint = fingerprint_for([profile_revision, underlying, notice["closes_at"]])
     checks = requirement_checks(notice["code"], notice["version"], base_fingerprint)
     for row in requirements:
@@ -572,7 +618,7 @@ def assess(notice, team):
     newer = next(iter(notice.get("saved_versions", ())), {}).get("version")
     newer_saved = bool(newer and newer != notice["version"])
     go_available = bool(eligibility == "open" and not newer_saved and notice["version"] != "unknown"
-                        and all(row["confirmation"] and row["sources"] and row["state"] not in ("below", "missing_profile")
+                        and all(row["confirmation"] and row["sources"] and row["state"] not in UNPROVEN
                                 for row in requirements))
     state = "no_go" if any(row["state"] == "below" for row in requirements) else "review"
     return {"requirements": requirements, "suggestion": state, "fingerprint": fingerprint,
@@ -596,6 +642,17 @@ def deadline(notice):
     except ValueError:
         return None
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=VIETNAM)
+
+
+def closing_day(notice):
+    """Closing date in Vietnam. Unlike deadline(), a source that gives only the date is enough."""
+    closes = deadline(notice)
+    if closes:
+        return closes.astimezone(VIETNAM).date()
+    try:
+        return date.fromisoformat((notice["closes_at"] or "")[:10])
+    except ValueError:
+        return None
 
 
 def opening_status(notice):

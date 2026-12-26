@@ -212,7 +212,7 @@ test('Không gian dự thầu giữ bộ lọc và sàng lọc độc lập vớ
   await page.route('**/api/bid-workspace/*/*/analysis?*', route => route.fulfill({ json: {
     name: onlineNotice.name, closes_at: null, requirements: [{
       key: 'revenue', label: 'Doanh thu bình quân', state: 'missing_source', minimum: null,
-      provided: null, sources: [], confirmation: '',
+      provided: null, sources: [], proofs: [], gap: '', confirmation: '',
     }], suggestion: 'review', eligibility: 'open', notes: [], tasks: [],
     read_blocks: 0, go_available: false,
   } }))
@@ -333,4 +333,30 @@ test('Chi tiết liên kết thông báo cùng kế hoạch theo đúng mã và 
     'href', '/co-hoi/' + onlineNotice.code + '/00?plan=PL2600481505')
   await expect(related.getByRole('link', { name: 'Xem toàn bộ thông báo cùng kế hoạch' })).toHaveAttribute(
     'href', '/co-hoi?plan=PL2600481505')
+})
+
+test('shows which team proof counts for a tender and why the others do not', async ({ page }) => {
+  const source = { label: 'Mục 2.1', location: 'Webform', page: null, quote: 'averageRevenue.totalRevenueMin: 4348000000', link: '#', item_key: 'a' }
+  const requirement = { key: 'revenue', label: 'Doanh thu bình quân', state: 'declared', minimum: 4348000000, provided: 5000000000,
+    provided_by: 'profile', sources: [source], gap: 'Thiếu báo cáo tài chính năm 2025.', confirmation: '', proofs: [
+      { id: 1, title: 'Báo cáo tài chính 2024', holder: '', value_vnd: 4400000000, usable: true, reason: 'Đúng năm gói yêu cầu.', link: '/api/bid-workspace/proofs/1/file' },
+      { id: 2, title: 'Báo cáo tài chính 2022', holder: '', value_vnd: 4000000000, usable: false, reason: 'Gói này tính các năm 2023, 2024, 2025.', link: null }] }
+  const analysis = { name: 'Gói thử', closes_at: null, suggestion: 'review', eligibility: 'open', notes: [], tasks: [], read_blocks: 1, go_available: false }
+  let current: object = requirement
+  await page.route('**/api/bid-workspace/*/*/analysis?*', route => route.fulfill({ json: { ...analysis, requirements: [current] } }))
+  await page.goto('/du-thau/IB2600000001~00')
+  const evidence = page.getByRole('region', { name: 'Căn cứ của điều kiện' })
+  await expect(page.getByRole('button', { name: /Doanh thu bình quân/ })).toContainText('Đạt theo số tự khai · thiếu minh chứng')
+  await expect(evidence).toContainText('Đã khai 5.000.000.000')
+  await expect(evidence).toContainText('Thiếu báo cáo tài chính năm 2025.')
+  await expect(evidence.getByRole('listitem').filter({ hasText: 'Báo cáo tài chính 2024' })).toContainText('Đúng năm gói yêu cầu.')
+  await expect(evidence.getByRole('link', { name: 'Báo cáo tài chính 2024' })).toHaveAttribute('href', '/api/bid-workspace/proofs/1/file')
+  await expect(evidence.getByRole('listitem').filter({ hasText: 'Báo cáo tài chính 2022' })).toContainText('Không tính: Gói này tính các năm 2023, 2024, 2025.')
+  await expect(evidence.getByRole('link', { name: 'Bổ sung trong Hồ sơ năng lực' })).toBeVisible()
+  await expect(evidence.getByLabel('Minh chứng đã đối chiếu')).toHaveCount(0)
+
+  current = { ...requirement, state: 'value_met', provided: 4400000000, provided_by: 'proof', gap: '' }
+  await page.reload()
+  await expect(evidence).toContainText('Theo minh chứng 4.400.000.000')
+  await expect(evidence.getByLabel('Minh chứng đã đối chiếu')).toBeVisible()
 })

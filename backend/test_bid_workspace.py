@@ -82,7 +82,7 @@ class WorkspaceFlowTests(unittest.IsolatedAsyncioTestCase):
             await client.put("/api/bid-workspace/profile", json={"revenue_vnd": 3000000000, "similar_vnd": 2000000000})
             updated = (await client.get(root + "/analysis")).json()
             self.assertEqual(updated["suggestion"], "no_go")
-            self.assertEqual(updated["requirements"][1]["state"], "value_met")
+            self.assertEqual(updated["requirements"][1]["state"], "declared")
             note = {"decision": "no_go", "note": "Thiếu doanh thu."}
             stale = await client.put(root + "/review", json={**note, "fingerprint": initial["fingerprint"]})
             self.assertEqual(stale.status_code, 409)
