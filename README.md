@@ -84,7 +84,9 @@ python3 backend/import_muasamcong.py --keyword 'phần mềm' --since 2026-12-01
 python3 backend/import_muasamcong.py --keyword IB2500330837 --limit 1
 ```
 
-Script truy vấn tuần tự qua cổng e-GP, chờ mặc định 4 giây giữa các trang và xử lý `429` theo `Retry-After` khi có. Có thể đặt `--delay` từ 3 giây trở lên. `--since` và `--until` lọc các trang đã đọc theo ngày Việt Nam, vì vậy `--max-pages` có thể làm một lần nhập kết thúc trước khi tới ngày cần tìm. Mỗi trang hợp lệ được ghi riêng. Chạy lại cùng mã và phiên bản sẽ bỏ qua bản đã đủ dữ liệu và chỉ bổ sung các trường nguồn mới điền được. Nếu Python trong môi trường ảo báo lỗi TLS `DH_KEY_TOO_SMALL`, dùng Python hệ thống có thể kết nối và giữ nguyên xác thực TLS.
+Script truy vấn tuần tự qua cổng e-GP, chờ mặc định 4 giây giữa các trang và xử lý `429` theo `Retry-After` khi có. Có thể đặt `--delay` từ 3 giây trở lên. `--since` và `--until` lọc các trang đã đọc theo ngày Việt Nam, vì vậy `--max-pages` có thể làm một lần nhập kết thúc trước khi tới ngày cần tìm. Mỗi trang hợp lệ được ghi riêng. Chạy lại cùng mã và phiên bản sẽ bỏ qua bản đã đủ dữ liệu và chỉ bổ sung các trường nguồn mới điền được.
+
+Mỗi lần chạy bắt đầu lại từ thông báo mới nhất và mặc định dừng sau 20 phiên bản hoặc 15 trang (5 thông báo mỗi trang). Vì vậy chạy lại ngay thường báo 0 mới. Muốn lấy thêm, tăng cả `--limit` và `--max-pages`, ví dụ `--since 2026-12-19 --limit 2000 --max-pages 400`.
 
 ### Dữ liệu cho dashboard
 

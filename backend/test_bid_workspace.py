@@ -1,4 +1,5 @@
 import io
+import ssl
 import unittest
 from http.client import IncompleteRead
 from pathlib import Path
@@ -151,6 +152,16 @@ class WorkspaceFlowTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(page["currentPage"], 2)
         self.assertEqual(request.call_count, 2)
         sleep.assert_called_once_with(15)
+
+    def test_search_offers_only_modern_key_exchange_and_checks_the_certificate(self):
+        page = io.BytesIO(b'{"page":{"currentPage":0,"content":[],"totalPages":1}}')
+        with patch.object(import_muasamcong, "urlopen", return_value=page) as request:
+            import_muasamcong.fetch_page("", 0, 4)
+        tls = request.call_args.kwargs.get("context")
+        self.assertIsInstance(tls, ssl.SSLContext)
+        self.assertEqual([suite["name"] for suite in tls.get_ciphers() if suite["name"].startswith("DHE-")], [])
+        self.assertEqual(tls.verify_mode, ssl.CERT_REQUIRED)
+        self.assertTrue(tls.check_hostname)
 
     def test_import_skips_complete_versions_and_enriches_without_erasing(self):
         row = {"type": "es-notify-contractor", "notifyNo": "IB2600000001", "notifyVersion": "00",
