@@ -31,6 +31,7 @@ TOPICS = {
 TIMEOUT = 8
 READ_TIMEOUT = 30
 SCAN_LETTERS = 100
+UNREADABLE = (OSError, subprocess.SubprocessError, BadZipFile, KeyError, ValueError, ElementTree.ParseError)
 OFFICE_ENTRY_LIMIT = 4 * 1024 * 1024
 MAX_UPLOAD = 12 * 1024 * 1024
 DEMO_REVIEWER = "Người duyệt nội bộ (demo)"
@@ -414,6 +415,27 @@ def read_saved(path, modified_ns, size, ocr_pages=2, ocr_timeout=TIMEOUT):
     return parts
 
 
+def save_parts(conn, file_path, parts):
+    """Keep the text of one file. The table appears with the first batch run, not when a page is opened."""
+    conn.execute("""CREATE TABLE IF NOT EXISTS document_page (
+        file_path TEXT NOT NULL, position INTEGER NOT NULL, page INTEGER, location TEXT NOT NULL,
+        method TEXT NOT NULL CHECK(method IN ('text', 'ocr')), content TEXT NOT NULL,
+        PRIMARY KEY(file_path, position))""")
+    conn.execute("DELETE FROM document_page WHERE file_path=?", (file_path,))
+    conn.executemany("INSERT INTO document_page VALUES (?, ?, ?, ?, ?, ?)",
+                     [(file_path, position, part.page, part.location, part.method, part.text)
+                      for position, part in enumerate(parts, 1)])
+
+
+def stored_parts(file_path):
+    with catalog_db() as conn:
+        if not conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='document_page'").fetchone():
+            return []
+        rows = conn.execute("""SELECT location, content, page, method FROM document_page
+            WHERE file_path=? ORDER BY position""", (file_path,)).fetchall()
+    return [Part(*row) for row in rows]
+
+
 def source_blocks(notice):
     code, version = notice["code"], notice["version"]
     blocks, notes, seen_paths = [], [], set()
@@ -439,8 +461,8 @@ def source_blocks(notice):
         seen_paths.add(stored["file_path"])
         try:
             stat = path.stat()
-            parts = read_saved(path, stat.st_mtime_ns, stat.st_size)
-        except (OSError, subprocess.SubprocessError, BadZipFile, KeyError, ValueError, ElementTree.ParseError):
+            parts = stored_parts(stored["file_path"]) or read_saved(path, stat.st_mtime_ns, stat.st_size)
+        except UNREADABLE:
             notes.append(f"{material['label']} · chưa đọc được định dạng hoặc vượt giới hạn xử lý")
             continue
         scanned = [part.page for part in parts if needs_ocr(part)]
@@ -455,6 +477,15 @@ def source_blocks(notice):
 def amount(text):
     match = re.search(r"(\d{1,3}(?:[., ]\d{3})+|\d{5,})", text)
     return int(re.sub(r"\D", "", match[1])) if match else None
+
+
+def material_link(notice, material, page, location):
+    base = "/api/procurement/notices/" + "/".join(quote(value, safe="") for value in (
+        notice["code"], notice["version"], "materials", material["item_key"]))
+    query = "?saved_only=true" if notice.get("saved_only") else ""
+    if location == "Webform" or not material["downloaded"]:
+        return base + "/content" + query
+    return base + "/file" + query + (f"#page={page}" if page else "")
 
 
 def evidence_items(notice, blocks):
@@ -474,15 +505,9 @@ def evidence_items(notice, blocks):
                 excerpt = " ".join(match[0].split())[:420]
                 if any(row["quote"] == excerpt for row in output[topic]) or len(output[topic]) >= 4:
                     continue
-                item = material["item_key"]
-                base = f"/api/procurement/notices/{quote(notice['code'], safe='')}/{quote(notice['version'], safe='')}/materials/{quote(item, safe='')}"
-                query = "?saved_only=true" if notice.get("saved_only") else ""
-                use_file = material["downloaded"] and location != "Webform"
-                link = base + ("/file" if use_file else "/content") + query
-                if use_file and page and location.startswith(("PDF", "OCR")):
-                    link += f"#page={page}"
                 output[topic].append({"label": material["label"], "location": location, "page": page, "quote": excerpt,
-                                      "link": link, "item_key": item})
+                                      "link": material_link(notice, material, page, location),
+                                      "item_key": material["item_key"]})
     return output
 
 
@@ -537,19 +562,25 @@ def assess(notice, team):
                       "award": notice.get("award_price"), "award_unit": notice.get("award_price_unit"),
                       "history": pricing_history(notice)}}
 
+def deadline(notice):
+    """Closing time with its time zone, or None when the source gives no exact time."""
+    value = notice["closes_at"]
+    if not value or len(value) <= 10:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value)
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=VIETNAM)
+
+
 def opening_status(notice):
     if notice["has_award"] or notice.get("canceled_at"):
         return "closed"
-    deadline = notice["closes_at"]
-    if not deadline or len(deadline) <= 10:
+    closes = deadline(notice)
+    if closes is None:
         return "unknown"
-    try:
-        parsed = datetime.fromisoformat(deadline)
-    except ValueError:
-        return "unknown"
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=VIETNAM)
-    return "open" if parsed > datetime.now(VIETNAM) else "closed"
+    return "open" if closes > datetime.now(VIETNAM) else "closed"
 
 def pricing_history(notice):
     """Reference ratios from single-lot results for the same identified organization."""

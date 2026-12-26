@@ -365,6 +365,16 @@ def bid_analysis(code: str, version: str, saved_only: bool = False):
     return result
 
 
+@app.get("/api/bid-workspace/{code}/{version}/pages")
+def bid_pages(code: str, version: str, saved_only: bool = False):
+    """Text of every saved document by page, each with a link back to its source."""
+    notice = procurement_notice(code, version, saved_only=saved_only)
+    blocks, notes = bid_workspace.source_blocks(notice)
+    return {"items": [{"item_key": material["item_key"], "label": material["label"], "page": page, "location": location,
+                       "link": bid_workspace.material_link(notice, material, page, location), "text": text}
+                      for material, page, location, text in blocks], "notes": notes}
+
+
 @app.put("/api/bid-workspace/{code}/{version}/review")
 def bid_review(code: str, version: str, body: BidDecision, saved_only: bool = False):
     analysis = bid_analysis(code, version, saved_only=saved_only)

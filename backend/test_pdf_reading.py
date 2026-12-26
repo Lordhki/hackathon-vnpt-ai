@@ -1,15 +1,21 @@
 import io
 import json
 import shutil
+import sys
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+
+import httpx
 
 import bid_workspace
 import engine
 import fetch_public_tenders
 import procurement
+import read_documents
+from main import app
 from procurement_decision import decision_fields
 
 # Longer than the limit under which a page counts as a scan.
@@ -47,10 +53,10 @@ def sample_pdf(path, pages):
     return path
 
 
-def saved_notice(*files):
+def saved_notice(*files, code="IB2600000001", closes="2099-12-31T09:00:00"):
     """A catalogued tender with the given stored files, as the analysis sees it."""
-    row = {"code": "IB2600000001", "name": "Gói thử", "published_on": "2026-12-26", "sector": "Hàng hóa",
-           "source_url": None, "raw": {"priceUnit": "VND", "closeDate": "2099-12-31T09:00:00"}}
+    row = {"code": code, "name": "Gói thử", "published_on": "2026-12-26", "sector": "Hàng hóa",
+           "source_url": None, "raw": {"priceUnit": "VND", "closeDate": closes}}
     with procurement.catalog_db() as conn:
         procurement.save_notice(conn, row, "00")
         for number, name in enumerate(files):
@@ -58,12 +64,32 @@ def saved_notice(*files):
     return procurement.notice_detail(row["code"], "00", saved_only=True)
 
 
+def run_batch(*options):
+    """Run the batch reader as a separate process would and return what it prints."""
+    bid_workspace.read_saved.cache_clear()
+    with patch.object(sys, "argv", ["read_documents.py", *options]), redirect_stdout(io.StringIO()) as output:
+        read_documents.main()
+    return output.getvalue()
+
+
+def stored_rows(columns):
+    with procurement.catalog_db() as conn:
+        return [tuple(row) for row in conn.execute(f"SELECT {columns} FROM document_page ORDER BY file_path, position")]
+
+
 @unittest.skipUnless(shutil.which("pdftotext"), "Cần pdftotext để đọc PDF")
-class PdfReadingTests(unittest.TestCase):
+class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
+        self.folder = self.root / "collections"
+        self.folder.mkdir()
+        for target, name, value in ((procurement, "DB", self.root / "thu.sqlite3"), (procurement, "DATA", self.root),
+                                    (bid_workspace, "DATA", self.root), (read_documents, "DATA", self.root)):
+            patcher = patch.object(target, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
 
     def test_every_reader_keeps_vietnamese_letters(self):
         path = sample_pdf(self.root / "mau.pdf", [
@@ -94,16 +120,77 @@ class PdfReadingTests(unittest.TestCase):
         self.assertEqual(ocr.call_count, 2 + 4)
 
     def test_pages_that_could_not_be_read_are_named(self):
-        folder = self.root / "collections"
-        folder.mkdir()
-        sample_pdf(folder / "scan.pdf", [PARAGRAPH, "", "", PARAGRAPH, "Ký số"])
-        with (patch.object(procurement, "DB", self.root / "thu.sqlite3"), patch.object(procurement, "DATA", self.root),
-              patch.object(bid_workspace, "DATA", self.root), patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError)):
-            notice = saved_notice("scan.pdf")
-            blocks, notes = bid_workspace.source_blocks(notice)
+        sample_pdf(self.folder / "scan.pdf", [PARAGRAPH, "", "", PARAGRAPH, "Ký số"])
+        with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
+            blocks, notes = bid_workspace.source_blocks(saved_notice("scan.pdf"))
         self.assertEqual([(page, location) for _, page, location, _ in blocks],
                          [(1, "PDF trang 1"), (4, "PDF trang 4"), (5, "PDF trang 5")])
         self.assertEqual(notes, ["Chương V.pdf · trang 2–3, 5 không có hoặc rất ít chữ, cần OCR"])
+
+    def test_text_is_stored_by_page_and_then_used_without_opening_the_file(self):
+        sample_pdf(self.folder / "dai.pdf", [f"{PARAGRAPH}\nTrang số {page}" for page in range(1, 4)])
+        notice = saved_notice("dai.pdf")
+        direct = bid_workspace.source_blocks(notice)
+        with procurement.catalog_db() as conn:
+            tables = {name for (name,) in conn.execute("SELECT name FROM sqlite_master")}
+        self.assertNotIn("document_page", tables, "Mở trang phân tích không được sửa database dùng chung")
+        run_batch()
+        self.assertEqual(stored_rows("file_path, page, location, method"),
+                         [("collections/dai.pdf", page, f"PDF trang {page}", "text") for page in (1, 2, 3)])
+        with patch.object(bid_workspace, "read_saved", side_effect=AssertionError("Đã đọc lại tệp")):
+            self.assertEqual(bid_workspace.source_blocks(notice), direct)
+
+    def test_a_second_run_only_returns_to_files_with_unread_pages(self):
+        sample_pdf(self.folder / "du-chu.pdf", [PARAGRAPH])
+        sample_pdf(self.folder / "scan.pdf", ["", "", ""])
+        saved_notice("du-chu.pdf", "scan.pdf")
+        with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
+            self.assertIn("2 tệp, 4 trang: 1 trang có sẵn chữ, 0 trang OCR, 3 trang cần OCR", run_batch())
+        with (patch.object(bid_workspace, "ocr_page", return_value="Chữ trong ảnh"),
+              patch.object(read_documents, "read_saved", wraps=bid_workspace.read_saved) as read):
+            self.assertIn("2 tệp, 4 trang: 1 trang có sẵn chữ, 3 trang OCR, 0 trang cần OCR", run_batch())
+        self.assertEqual([call.args[0].name for call in read.call_args_list], ["scan.pdf"])
+        self.assertEqual(stored_rows("content, method")[1:], [("Chữ trong ảnh", "ocr")] * 3)
+
+    def test_a_damaged_file_does_not_stop_the_run(self):
+        (self.folder / "a-hong.docx").write_bytes(b"PK hong")
+        sample_pdf(self.folder / "b-tot.pdf", [PARAGRAPH])
+        saved_notice("a-hong.docx", "b-tot.pdf")
+        output = run_batch()
+        self.assertIn("a-hong.docx", output)
+        self.assertEqual(stored_rows("file_path"), [("collections/b-tot.pdf",)])
+
+    def test_report_shows_what_was_found_in_each_open_tender(self):
+        sample_pdf(self.folder / "scan.pdf", ["", ""])
+        saved_notice("scan.pdf", code="IB2600000001", closes="2099-01-15T09:00:00")
+        saved_notice("scan.pdf", code="IB2600000002", closes="2099-01-07T09:00:00")
+        with procurement.catalog_db() as conn:
+            procurement.save_material(conn, "IB2600000001", "00", "section:a", "Tiêu chuẩn đánh giá",
+                                      content={"noiDung": "averageRevenue.totalRevenueMin: 4348000000"})
+        with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
+            report = run_batch("--open-on", "2099-01-08")
+        self.assertIn("1 trong 2 gói có tài liệu", report)
+        self.assertRegex(report, r"IB2600000001 +15/01/2099 +có số +thiếu +thiếu +thiếu +thiếu")
+        self.assertIn("Chương V.pdf · trang 1–2", report)
+        self.assertNotIn("IB2600000002", report)
+
+    async def test_document_text_is_served_by_page_with_its_source(self):
+        sample_pdf(self.folder / "scan.pdf", [PARAGRAPH, ""])
+        saved_notice("scan.pdf")
+        with procurement.catalog_db() as conn:
+            procurement.save_material(conn, "IB2600000001", "00", "section:a", "Tiêu chuẩn đánh giá",
+                                      content={"trang": 1, "noiDung": "isPersonnel: 0"})
+        root = "/api/bid-workspace/IB2600000001/00/pages"
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+            with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
+                result = (await client.get(root, params={"saved_only": "true"})).json()
+            self.assertEqual((await client.get(root.replace("0001", "0009"))).status_code, 404)
+            self.assertEqual([(item["label"], item["page"], item["location"]) for item in result["items"]],
+                             [("Chương V.pdf", 1, "PDF trang 1"), ("Tiêu chuẩn đánh giá", 1, "Webform")])
+            self.assertEqual(result["items"][0]["text"].split(), PARAGRAPH.split())
+            self.assertTrue(result["items"][0]["link"].endswith("/file?saved_only=true#page=1"))
+            self.assertEqual((await client.get(result["items"][1]["link"])).json()["text"], "isPersonnel: 0")
+        self.assertEqual(result["notes"], ["Chương V.pdf · trang 2 không có hoặc rất ít chữ, cần OCR"])
 
 
 class SampleDownloadTests(unittest.TestCase):
