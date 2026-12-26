@@ -11,6 +11,7 @@ from math import isfinite
 from statistics import quantiles
 from functools import lru_cache
 from tempfile import TemporaryDirectory
+from typing import NamedTuple
 from xml.etree import ElementTree
 from zipfile import BadZipFile, ZipFile
 from urllib.parse import quote
@@ -28,6 +29,8 @@ TOPICS = {
     "documents": "Tài liệu và biểu mẫu",
 }
 TIMEOUT = 8
+READ_TIMEOUT = 30
+SCAN_LETTERS = 100
 OFFICE_ENTRY_LIMIT = 4 * 1024 * 1024
 MAX_UPLOAD = 12 * 1024 * 1024
 DEMO_REVIEWER = "Người duyệt nội bộ (demo)"
@@ -351,38 +354,63 @@ def office_blocks(path):
         return result
 
 
-def ocr_page(path, page):
+class Part(NamedTuple):
+    """One readable piece of a saved file: a PDF page, a Word body or an Excel sheet."""
+    location: str
+    text: str
+    page: int | None = None
+    method: str = "text"
+
+
+def needs_ocr(part):
+    """A scanned page has no text, or only the few words of a digital signature stamp."""
+    return part.page is not None and part.method != "ocr" and len("".join(part.text.split())) < SCAN_LETTERS
+
+
+def page_ranges(pages):
+    ranges = []
+    for page in pages:
+        if ranges and page == ranges[-1][1] + 1:
+            ranges[-1][1] = page
+        else:
+            ranges.append([page, page])
+    return ", ".join(str(first) if first == last else f"{first}–{last}" for first, last in ranges)
+
+
+def ocr_page(path, page, timeout=TIMEOUT):
     model_dir = DATA / "sourcing" / "tessdata"
     language = ["--tessdata-dir", str(model_dir)] if (model_dir / "vie.traineddata").is_file() else []
     with TemporaryDirectory(prefix="bidsphere-ocr-") as temp:
         png = Path(temp) / "page"
         subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", "150", "-singlefile",
-                        "-png", str(path), str(png)], capture_output=True, check=True, timeout=TIMEOUT)
+                        "-png", str(path), str(png)], capture_output=True, check=True, timeout=timeout)
         process = subprocess.run(["tesseract", str(png.with_suffix(".png")), "stdout", "-l", "vie",
-                                  *language], capture_output=True, check=True, timeout=TIMEOUT)
+                                  *language], capture_output=True, check=True, timeout=timeout)
         return process.stdout.decode("utf-8", "replace")
 
 
 @lru_cache(maxsize=64)
-def read_saved(path, modified_ns, size):
+def read_saved(path, modified_ns, size, ocr_pages=2, ocr_timeout=TIMEOUT):
+    """Read a saved file to the end. OCR is slow, so a web request only tries the first two pages."""
     if path.suffix != ".pdf":
-        return office_blocks(path)
+        return [Part(*block) for block in office_blocks(path)]
     process = subprocess.run(
-        ["pdftotext", "-f", "1", "-l", "40", "-layout", "-enc", "UTF-8", str(path), "-"],
-        capture_output=True, check=True, timeout=TIMEOUT,
+        ["pdftotext", "-layout", "-enc", "UTF-8", "-eol", "unix", str(path), "-"],
+        capture_output=True, check=True, timeout=READ_TIMEOUT,
     )
     pages = process.stdout.decode("utf-8", "replace").split("\f")
     if pages and not pages[-1].strip():
         pages.pop()
     parts = []
-    for index, text in enumerate(pages, 1):
-        if text.strip():
-            parts.append((f"PDF trang {index}", text))
-        elif index <= 2:
+    for page, text in enumerate(pages, 1):
+        part = Part(f"PDF trang {page}", text, page)
+        if needs_ocr(part) and (ocr_pages is None or page <= ocr_pages):
             try:
-                parts.append((f"OCR trang {index}", ocr_page(path, index)))
+                recognized = ocr_page(path, page, ocr_timeout)
+                part = Part(f"OCR trang {page}", recognized if recognized.strip() else text, page, "ocr")
             except (OSError, subprocess.SubprocessError):
-                continue
+                pass
+        parts.append(part)
     return parts
 
 
@@ -411,17 +439,16 @@ def source_blocks(notice):
         seen_paths.add(stored["file_path"])
         try:
             stat = path.stat()
-            parts = [(location, content) for location, content in read_saved(path, stat.st_mtime_ns, stat.st_size)
-                     if content.strip()]
+            parts = read_saved(path, stat.st_mtime_ns, stat.st_size)
         except (OSError, subprocess.SubprocessError, BadZipFile, KeyError, ValueError, ElementTree.ParseError):
             notes.append(f"{material['label']} · chưa đọc được định dạng hoặc vượt giới hạn xử lý")
             continue
-        if not parts:
-            notes.append(f"{material['label']} · không có lớp chữ đọc được, cần OCR")
-        for location, content in parts:
-            page_match = re.fullmatch(r"(?:PDF|OCR) trang (\d+)", location)
-            page = int(page_match[1]) if page_match else None
-            blocks.append((material, page, location, content[:80_000]))
+        scanned = [part.page for part in parts if needs_ocr(part)]
+        if scanned:
+            notes.append(f"{material['label']} · trang {page_ranges(scanned)} không có hoặc rất ít chữ, cần OCR")
+        elif not any(part.text.strip() for part in parts):
+            notes.append(f"{material['label']} · không có chữ đọc được")
+        blocks.extend((material, part.page, part.location, part.text[:80_000]) for part in parts if part.text.strip())
     return blocks, notes
 
 

@@ -9,7 +9,12 @@ from unittest.mock import patch
 import bid_workspace
 import engine
 import fetch_public_tenders
+import procurement
 from procurement_decision import decision_fields
+
+# Longer than the limit under which a page counts as a scan.
+PARAGRAPH = ("Nhà thầu phải nộp cùng hồ sơ dự thầu các tài liệu để chứng minh sự phù hợp của hàng hóa\n"
+             "với yêu cầu về kỹ thuật nêu tại chương này của hồ sơ mời thầu.")
 
 
 def sample_pdf(path, pages):
@@ -42,6 +47,17 @@ def sample_pdf(path, pages):
     return path
 
 
+def saved_notice(*files):
+    """A catalogued tender with the given stored files, as the analysis sees it."""
+    row = {"code": "IB2600000001", "name": "Gói thử", "published_on": "2026-12-26", "sector": "Hàng hóa",
+           "source_url": None, "raw": {"priceUnit": "VND", "closeDate": "2099-12-31T09:00:00"}}
+    with procurement.catalog_db() as conn:
+        procurement.save_notice(conn, row, "00")
+        for number, name in enumerate(files):
+            procurement.save_material(conn, row["code"], "00", f"attachment:{number}", "Chương V.pdf", path=f"collections/{name}")
+    return procurement.notice_detail(row["code"], "00", saved_only=True)
+
+
 @unittest.skipUnless(shutil.which("pdftotext"), "Cần pdftotext để đọc PDF")
 class PdfReadingTests(unittest.TestCase):
     def setUp(self):
@@ -56,6 +72,38 @@ class PdfReadingTests(unittest.TestCase):
         self.assertIn("YÊU CẦU VỀ KỸ THUẬT", bid_workspace.read_saved(path, 1, 1)[0][1])
         self.assertEqual(decision_fields(path, 1, 1)[0]["value"][:16], "Công ty Kiểm thử")
         self.assertEqual([field["value"] for field in engine.extract(path)], [12500000])
+
+    def test_a_long_pdf_is_read_to_its_last_page(self):
+        path = sample_pdf(self.root / "dai.pdf", [f"{PARAGRAPH}\nTrang số {page}" for page in range(1, 46)])
+        parts = bid_workspace.read_saved(path, 1, 1)
+        self.assertEqual([part.page for part in parts], list(range(1, 46)))
+        self.assertEqual(parts[-1].location, "PDF trang 45")
+        self.assertIn("Trang số 45", parts[-1].text)
+
+    def test_a_web_request_recognizes_two_scanned_pages_and_a_batch_run_all_of_them(self):
+        path = sample_pdf(self.root / "scan.pdf", ["", "Ký số bởi: Đơn vị A", PARAGRAPH, "", ""])
+        with patch.object(bid_workspace, "ocr_page", side_effect=lambda _, page, timeout: "" if page == 5 else f"Ảnh {page}") as ocr:
+            request = bid_workspace.read_saved(path, 1, 1)
+            batch = bid_workspace.read_saved(path, 1, 1, ocr_pages=None)
+        self.assertEqual([(part.location, part.method) for part in request], [
+            ("OCR trang 1", "ocr"), ("OCR trang 2", "ocr"), ("PDF trang 3", "text"), ("PDF trang 4", "text"), ("PDF trang 5", "text")])
+        self.assertEqual([part.page for part in request if bid_workspace.needs_ocr(part)], [4, 5])
+        self.assertEqual([part.text for part in batch if part.method == "ocr"], ["Ảnh 1", "Ảnh 2", "Ảnh 4", ""])
+        # A page that is blank even after OCR is done, so nobody is asked to scan it again.
+        self.assertFalse(any(map(bid_workspace.needs_ocr, batch)))
+        self.assertEqual(ocr.call_count, 2 + 4)
+
+    def test_pages_that_could_not_be_read_are_named(self):
+        folder = self.root / "collections"
+        folder.mkdir()
+        sample_pdf(folder / "scan.pdf", [PARAGRAPH, "", "", PARAGRAPH, "Ký số"])
+        with (patch.object(procurement, "DB", self.root / "thu.sqlite3"), patch.object(procurement, "DATA", self.root),
+              patch.object(bid_workspace, "DATA", self.root), patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError)):
+            notice = saved_notice("scan.pdf")
+            blocks, notes = bid_workspace.source_blocks(notice)
+        self.assertEqual([(page, location) for _, page, location, _ in blocks],
+                         [(1, "PDF trang 1"), (4, "PDF trang 4"), (5, "PDF trang 5")])
+        self.assertEqual(notes, ["Chương V.pdf · trang 2–3, 5 không có hoặc rất ít chữ, cần OCR"])
 
 
 class SampleDownloadTests(unittest.TestCase):
