@@ -19,7 +19,8 @@ def read_files(again):
         files = [row["file_path"] for row in conn.execute(
             "SELECT DISTINCT file_path FROM procurement_material WHERE file_path IS NOT NULL ORDER BY file_path")]
     pages, failed = [], []
-    for file_path in files:
+    for number, file_path in enumerate(files, 1):
+        print(f"\rĐang đọc tệp {number}/{len(files)}", end="", flush=True)
         parts = stored_parts(file_path)
         if again or not parts or any(map(needs_ocr, parts)):
             path = collection_file(DATA, file_path)
@@ -34,6 +35,7 @@ def read_files(again):
             with catalog_db() as conn:
                 save_parts(conn, file_path, parts)
         pages.extend(part for part in parts if part.page is not None)
+    print()
     return len(files), pages, failed
 
 

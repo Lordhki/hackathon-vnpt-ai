@@ -1,7 +1,9 @@
 import io
 import json
 import shutil
+import subprocess
 import sys
+import threading
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
@@ -122,6 +124,23 @@ class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(any(map(bid_workspace.needs_ocr, batch)))
         self.assertEqual(ocr.call_count, 2 + 4)
 
+    def test_scanned_pages_are_recognized_together_and_keep_their_order(self):
+        path = sample_pdf(self.root / "scan.pdf", ["", PARAGRAPH, "", "", ""])
+        together = threading.Barrier(4, timeout=5)
+
+        def recognize(_, page, timeout):
+            together.wait()  # Breaks unless four pages are being read at the same moment.
+            if page == 4:
+                raise subprocess.TimeoutExpired("tesseract", timeout)
+            return f"Ảnh {page}"
+
+        with patch.object(bid_workspace, "ocr_page", side_effect=recognize):
+            parts = bid_workspace.read_saved(path, 1, 1, ocr_pages=None)
+        self.assertEqual([(part.page, part.location) for part in parts], [
+            (1, "OCR trang 1"), (2, "PDF trang 2"), (3, "OCR trang 3"), (4, "PDF trang 4"), (5, "OCR trang 5")])
+        self.assertEqual([part.text for part in parts if part.method == "ocr"], ["Ảnh 1", "Ảnh 3", "Ảnh 5"])
+        self.assertEqual([part.page for part in parts if bid_workspace.needs_ocr(part)], [4])
+
     def test_pages_that_could_not_be_read_are_named(self):
         sample_pdf(self.folder / "scan.pdf", [PARAGRAPH, "", "", PARAGRAPH, STAMP])
         with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
@@ -160,6 +179,7 @@ class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
         sample_pdf(self.folder / "b-tot.pdf", [PARAGRAPH])
         saved_notice("a-hong.docx", "b-tot.pdf")
         output = run_batch()
+        self.assertIn("Đang đọc tệp 2/2", output)
         self.assertIn("a-hong.docx", output)
         self.assertEqual(stored_rows("file_path"), [("collections/b-tot.pdf",)])
 

@@ -2,9 +2,11 @@
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta
 from pathlib import Path
 from math import isfinite
@@ -34,6 +36,8 @@ SWITCHED_OFF = {"personnel": "isPersonnel: 0"}
 TIMEOUT = 8
 READ_TIMEOUT = 30
 SCAN_LETTERS = 100
+# Scanned pages read at the same time. Each one keeps a single core busy, so the computer stays usable.
+OCR_WORKERS = 4
 # e-GP prints this on every signed file, so it does not mean that the page itself has readable text.
 SIGNATURE = re.compile(r"Nội dung được ký số bởi:.{0,400}?Thời gian ký:[\d\s:-]*", re.S)
 UNREADABLE = (OSError, subprocess.SubprocessError, BadZipFile, KeyError, ValueError, ElementTree.ParseError)
@@ -392,8 +396,18 @@ def ocr_page(path, page, timeout=TIMEOUT):
         subprocess.run(["pdftoppm", "-f", str(page), "-l", str(page), "-r", "150", "-singlefile",
                         "-png", str(path), str(png)], capture_output=True, check=True, timeout=timeout)
         process = subprocess.run(["tesseract", str(png.with_suffix(".png")), "stdout", "-l", "vie",
-                                  *language], capture_output=True, check=True, timeout=timeout)
+                                  *language], capture_output=True, check=True, timeout=timeout,
+                                 env={**os.environ, "OMP_THREAD_LIMIT": "1"})
         return process.stdout.decode("utf-8", "replace")
+
+
+def recognize(path, part, timeout):
+    """Read a scanned page from its image. It stays as it was when a tool is missing or fails."""
+    try:
+        text = ocr_page(path, part.page, timeout)
+    except (OSError, subprocess.SubprocessError):
+        return part
+    return Part(f"OCR trang {part.page}", text if text.strip() else part.text, part.page, "ocr")
 
 
 @lru_cache(maxsize=64)
@@ -408,16 +422,11 @@ def read_saved(path, modified_ns, size, ocr_pages=2, ocr_timeout=TIMEOUT):
     pages = process.stdout.decode("utf-8", "replace").split("\f")
     if pages and not pages[-1].strip():
         pages.pop()
-    parts = []
-    for page, text in enumerate(pages, 1):
-        part = Part(f"PDF trang {page}", text, page)
-        if needs_ocr(part) and (ocr_pages is None or page <= ocr_pages):
-            try:
-                recognized = ocr_page(path, page, ocr_timeout)
-                part = Part(f"OCR trang {page}", recognized if recognized.strip() else text, page, "ocr")
-            except (OSError, subprocess.SubprocessError):
-                pass
-        parts.append(part)
+    parts = [Part(f"PDF trang {page}", text, page) for page, text in enumerate(pages, 1)]
+    scanned = [part for part in parts if needs_ocr(part) and (ocr_pages is None or part.page <= ocr_pages)]
+    with ThreadPoolExecutor(OCR_WORKERS) as pool:
+        for part in pool.map(lambda part: recognize(path, part, ocr_timeout), scanned):
+            parts[part.page - 1] = part
     return parts
 
 
