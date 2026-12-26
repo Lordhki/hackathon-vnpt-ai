@@ -88,6 +88,10 @@ Hàng đợi có lối **Theo dõi thay đổi**. Bộ lọc theo dõi lưu tạ
 
 Hàng đợi ưu tiên gói còn hạn, mở nhóm cần rà khi chưa có đầu việc. Nút Danh mục dự kiến là hành động chính của hàng đợi. Phần rà đưa điều kiện chặn, ngưỡng gọn và lối tới nguồn lên trước. BidTwin dùng thanh giờ/vốn riêng, hiển thị tài nguyên còn lại và chênh lệch với lần chạy trước cùng giới hạn. Kiểm A+B → A+D → A+B bằng HD-02. Tải tuần và đồ thị điểm nhiều phương án chờ đầu vào đã xác minh.
 
+### Trạng thái đọc hồ sơ · 26/12/2026
+
+Điều kiện nhân sự có nhãn **Không yêu cầu · cần xác minh** khi biểu mẫu e-GP ghi `isPersonnel: 0` và không tài liệu nào khác nhắc tới. Người rà vẫn phải xác nhận trước khi chọn Tham gia. **Ghi chú khi đọc** nêu tên tệp và số trang chưa có chữ.
+
 ### Mật độ và cỡ chữ
 
 Hàng đợi và một gói đang rà dùng khung rộng hơn, chữ lớn hơn. Danh mục dự kiến đặt phần mô phỏng cạnh gói và minh chứng trên màn rộng. Khung kết quả xếp dọc khi hẹp.

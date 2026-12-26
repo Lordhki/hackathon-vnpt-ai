@@ -118,3 +118,17 @@ SQLite lưu danh mục, mục lục, nội dung phần đã đọc và trạng t
 - `GET /api/procurement/notices?limit=30&offset=0` đọc danh mục và số liệu độ phủ. Có thể lọc bằng `sector`, `mode=online|offline` và `q` theo tên gói, mã hoặc bên mời thầu.
 - `GET /api/procurement/notices/{code}/{version}` đọc chi tiết và trạng thái tài liệu của phiên bản. API trả thông tin và liên kết nguồn. Màn chi tiết có thể đọc bản trích và mở tệp qua API cục bộ khi hồ sơ đã được lưu.
 - Sau khi cài `backend/requirements-import.txt`, kiểm thử từ thư mục `backend/` bằng `.venv/bin/python -m unittest -v test_procurement test_bid_workspace`.
+
+### Đọc trước tài liệu đã lưu
+
+```bash
+backend/.venv/bin/python backend/read_documents.py --open-on 2027-01-08
+```
+
+Lệnh đọc mọi tệp đã lưu tới trang cuối, ghi chữ theo trang vào bảng `document_page`, rồi in điều kiện tìm được của từng gói còn nhận hồ sơ vào ngày đã chọn. Khi chạy lại, lệnh chỉ mở những tệp còn trang chưa có chữ. Thêm `--again` để đọc lại tất cả. Phần bóc tách lấy chữ qua [API theo trang](docs/chu-theo-trang.md).
+
+Trang scan cần `pdftoppm`, Tesseract và dữ liệu tiếng Việt. Khi thiếu, lệnh vẫn chạy và ghi rõ trang nào cần OCR. Trên Windows, cài bằng `winget install oschwartz10612.Poppler` và `winget install UB-Mannheim.TesseractOCR`, thêm thư mục chứa `tesseract.exe` vào `PATH`, rồi đặt [vie.traineddata](https://github.com/tesseract-ocr/tessdata_fast) vào `data/sourcing/tessdata/`.
+
+### PDF mẫu
+
+`backend/fetch_public_tenders.py` tải các PDF công khai mà `/api/public-tenders` và `/api/benchmark` đọc vào `data/`. Git bỏ qua các tệp này nên mỗi máy cần chạy lệnh một lần.

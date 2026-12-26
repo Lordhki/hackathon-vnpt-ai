@@ -35,7 +35,7 @@ type QueueCase = {
 const decisionLabels = { go: 'Tham gia', no_go: 'Không tham gia', review: 'Cần bổ sung' }
 const requirementLabels = {
   missing_source: 'Chưa có căn cứ', review: 'Cần xác minh', below: 'Không đạt ngưỡng',
-  value_met: 'Đạt ngưỡng số · cần xác minh', missing_profile: 'Thiếu minh chứng', not_required: 'Không yêu cầu',
+  value_met: 'Đạt ngưỡng số · cần xác minh', missing_profile: 'Thiếu minh chứng', not_required: 'Không yêu cầu · cần xác minh',
 }
 const shortDay = (day: string) => day.split('-').reverse().join('/')
 const reviewTime = (stamp: string) => formatTime(stamp.includes('+') ? stamp : stamp.replace(' ', 'T') + 'Z')

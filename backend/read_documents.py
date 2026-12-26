@@ -53,12 +53,15 @@ def finding(requirement):
 
 def report(open_on):
     """Print what the analysis finds in each tender still open on the given day."""
-    saved, team, rows = list(saved_notices()), profile(), []
-    for item in saved:
+    team, results = profile(), []
+    for item in saved_notices():
         notice = notice_detail(item["code"], item["version"], saved_only=True)
-        if opening_status(notice) == "open" and deadline(notice).astimezone(VIETNAM).date() >= open_on:
-            rows.append((notice, assess(notice, team)))
-    print(f"\nCòn nhận hồ sơ ngày {open_on:%d/%m/%Y}: {len(rows)} trong {len(saved)} gói có tài liệu.")
+        results.append((notice, assess(notice, team)))
+    rows = [(notice, analysis) for notice, analysis in results
+            if opening_status(notice) == "open" and deadline(notice).astimezone(VIETNAM).date() >= open_on]
+    readable = sum(any(row["sources"] for row in analysis["requirements"]) for _, analysis in rows)
+    print(f"\n{len(results)} gói có tài liệu, trong đó {sum(not notice['has_award'] for notice, _ in results)} gói chưa có kết quả.")
+    print(f"Còn nhận hồ sơ ngày {open_on:%d/%m/%Y}: {len(rows)} gói, {readable} gói đọc được điều kiện.")
     if not rows:
         return
     layout = "{:<14}{:<12}" + "{:<11}" * 5

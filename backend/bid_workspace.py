@@ -28,11 +28,14 @@ TOPICS = {
     "security": "Bảo đảm dự thầu",
     "documents": "Tài liệu và biểu mẫu",
 }
-# Web form lines by which the buyer says a condition does not apply.
+# The source publishes these codes without a legend. In the saved forms, 0 comes without a personnel table
+# and 1 comes with one, so 0 is shown as "not required" and a reviewer still has to confirm it.
 SWITCHED_OFF = {"personnel": "isPersonnel: 0"}
 TIMEOUT = 8
 READ_TIMEOUT = 30
 SCAN_LETTERS = 100
+# e-GP prints this on every signed file, so it does not mean that the page itself has readable text.
+SIGNATURE = re.compile(r"Nội dung được ký số bởi:.{0,400}?Thời gian ký:[\d\s:-]*", re.S)
 UNREADABLE = (OSError, subprocess.SubprocessError, BadZipFile, KeyError, ValueError, ElementTree.ParseError)
 OFFICE_ENTRY_LIMIT = 4 * 1024 * 1024
 MAX_UPLOAD = 12 * 1024 * 1024
@@ -366,8 +369,9 @@ class Part(NamedTuple):
 
 
 def needs_ocr(part):
-    """A scanned page has no text, or only the few words of a digital signature stamp."""
-    return part.page is not None and part.method != "ocr" and len("".join(part.text.split())) < SCAN_LETTERS
+    """A scanned page has no text besides a page number or a digital signature stamp."""
+    return (part.page is not None and part.method != "ocr"
+            and len("".join(SIGNATURE.sub("", part.text).split())) < SCAN_LETTERS)
 
 
 def page_ranges(pages):

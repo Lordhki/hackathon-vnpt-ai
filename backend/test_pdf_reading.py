@@ -21,6 +21,9 @@ from procurement_decision import decision_fields
 # Longer than the limit under which a page counts as a scan.
 PARAGRAPH = ("Nhà thầu phải nộp cùng hồ sơ dự thầu các tài liệu để chứng minh sự phù hợp của hàng hóa\n"
              "với yêu cầu về kỹ thuật nêu tại chương này của hồ sơ mời thầu.")
+# What e-GP prints on a signed file, here for a buyer with a long name.
+STAMP = ("Nội dung được ký số bởi:\nTên đơn vị: BAN QUẢN LÝ DỰ ÁN ĐẦU TƯ XÂY DỰNG HẠ TẦNG VÀ CÔNG NGHỆ THÔNG TIN\n"
+         "Mã số thuế: 0100000000\nThời gian ký: 24-12-2026 23:05:59")
 
 
 def sample_pdf(path, pages):
@@ -53,10 +56,10 @@ def sample_pdf(path, pages):
     return path
 
 
-def saved_notice(*files, code="IB2600000001", closes="2099-12-31T09:00:00"):
+def saved_notice(*files, code="IB2600000001", closes="2099-12-31T09:00:00", **raw):
     """A catalogued tender with the given stored files, as the analysis sees it."""
     row = {"code": code, "name": "Gói thử", "published_on": "2026-12-26", "sector": "Hàng hóa",
-           "source_url": None, "raw": {"priceUnit": "VND", "closeDate": closes}}
+           "source_url": None, "raw": {"priceUnit": "VND", "closeDate": closes, **raw}}
     with procurement.catalog_db() as conn:
         procurement.save_notice(conn, row, "00")
         for number, name in enumerate(files):
@@ -120,7 +123,7 @@ class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(ocr.call_count, 2 + 4)
 
     def test_pages_that_could_not_be_read_are_named(self):
-        sample_pdf(self.folder / "scan.pdf", [PARAGRAPH, "", "", PARAGRAPH, "Ký số"])
+        sample_pdf(self.folder / "scan.pdf", [PARAGRAPH, "", "", PARAGRAPH, STAMP])
         with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
             blocks, notes = bid_workspace.source_blocks(saved_notice("scan.pdf"))
         self.assertEqual([(page, location) for _, page, location, _ in blocks],
@@ -164,6 +167,8 @@ class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
         sample_pdf(self.folder / "scan.pdf", ["", ""])
         saved_notice("scan.pdf", code="IB2600000001", closes="2099-01-15T09:00:00")
         saved_notice("scan.pdf", code="IB2600000002", closes="2099-01-07T09:00:00")
+        saved_notice("scan.pdf", code="IB2600000003")
+        saved_notice("scan.pdf", code="IB2600000004", hasAward=True)
         with procurement.catalog_db() as conn:
             procurement.save_material(conn, "IB2600000001", "00", "section:a", "Tiêu chuẩn đánh giá",
                                       content={"noiDung": "averageRevenue.totalRevenueMin: 4348000000"})
@@ -171,10 +176,12 @@ class PdfReadingTests(unittest.IsolatedAsyncioTestCase):
                                       content={"noiDung": "isPersonnel: 0"})
         with patch.object(bid_workspace, "ocr_page", side_effect=FileNotFoundError):
             report = run_batch("--open-on", "2099-01-08")
-        self.assertIn("1 trong 2 gói có tài liệu", report)
+        self.assertIn("4 gói có tài liệu, trong đó 3 gói chưa có kết quả.", report)
+        self.assertIn("Còn nhận hồ sơ ngày 08/01/2099: 2 gói, 1 gói đọc được điều kiện.", report)
         self.assertRegex(report, r"IB2600000001 +15/01/2099 +có số +thiếu +không cần +thiếu +thiếu")
         self.assertIn("Chương V.pdf · trang 1–2", report)
         self.assertNotIn("IB2600000002", report)
+        self.assertNotIn("IB2600000004", report)
 
     async def test_document_text_is_served_by_page_with_its_source(self):
         sample_pdf(self.folder / "scan.pdf", [PARAGRAPH, ""])
